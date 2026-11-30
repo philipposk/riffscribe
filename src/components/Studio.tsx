@@ -600,7 +600,8 @@ export default function Studio() {
   audioRef.current = audio;
   const demoStarted = useRef(false);
   /** "Back to the meeting": set when a clip arrives from Catchy (/studio?clip=…). */
-  const [backLink, setBackLink] = useState<string | null>(null);
+  // Kept with the clip's file name: shown only while that clip is the song open.
+  const [backLink, setBackLink] = useState<{ href: string; fileName: string } | null>(null);
   const clipParam = params.get("clip");
   const clipStarted = useRef<string | null>(null);
 
@@ -618,11 +619,14 @@ export default function Studio() {
       return;
     }
     handedOff.current = true; // the last song must not load over the clip
-    setBackLink(clip.back);
+    setBackLink(clip.back ? { href: clip.back, fileName: clip.fileName } : null);
     if (busyRef.current) {
       setError(`Wait for “${busyRef.current.label}” to finish, then open the clip again.`);
       return;
     }
+    // A song loaded while the clip is still downloading wins (as in loadFile): the clip then stays out.
+    const seq = loadSeq.current;
+    const superseded = () => loadSeq.current !== seq;
     void (async () => {
       setError(null);
       setBusy({ label: "Fetching the clip…" });
@@ -630,8 +634,10 @@ export default function Studio() {
         const res = await fetch(clip.url);
         if (!res.ok) throw new Error(res.status === 400 || res.status === 403 ? "the link has expired" : `the server answered ${res.status}`);
         const blob = await res.blob();
+        if (superseded()) return;
         await loadFile(new File([blob], clip.fileName, { type: blob.type || clipMime(clip.fileName) }));
       } catch (e) {
+        if (superseded()) return;
         const detail = e instanceof Error ? e.message : String(e);
         setError(`The clip could not be fetched. Open it again from the meeting. (${detail})`);
         setBusy(null);
@@ -1936,7 +1942,7 @@ export default function Studio() {
         <StatusBanners {...{ error, setError, busy, cancelSplitRef, cancelJob }} />
 
         {/* 1 — load */}
-        <LoadPanel {...{ busy, loadFile, file, wantedSong, audio, helperUp, linkUrl, setLinkUrl, loadFromLink, loadDemo, log, backLink }} />
+        <LoadPanel {...{ busy, loadFile, file, wantedSong, audio, helperUp, linkUrl, setLinkUrl, loadFromLink, loadDemo, log, backLink: backLink && file?.name === backLink.fileName ? backLink.href : null }} />
 
         {audio && (
           <Recipes

@@ -48,7 +48,13 @@ export function parseClipLink(params: { get(name: string): string | null }, supa
   if (!url.pathname.startsWith("/storage/v1/object/sign/")) return null;
   if (!url.searchParams.get("token")) return null;
 
-  const ext = (decodeURIComponent(url.pathname).match(EXT)?.[0] ?? ".mp3").toLowerCase();
+  let path: string;
+  try {
+    path = decodeURIComponent(url.pathname);
+  } catch {
+    return null; // a broken percent-escape is not a link we made
+  }
+  const ext = (path.match(EXT)?.[0] ?? ".mp3").toLowerCase();
   const title = (params.get("title") ?? "")
     .replace(/[\u0000-\u001f\u007f/\\:*?"<>|]+/g, " ")
     .replace(/\s+/g, " ")
