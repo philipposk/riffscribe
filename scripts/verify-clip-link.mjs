@@ -32,6 +32,7 @@ ok(parseClipLink(p({ clip: "https://example.com/a.mp3" }), SB) === null, "a stra
 ok(parseClipLink(p({ clip: `${SB}/storage/v1/object/public/x/a.mp3` }), SB) === null, "an unsigned storage path is refused");
 ok(parseClipLink(p({ clip: `${SB}/storage/v1/object/sign/x/a.mp3` }), SB) === null, "a link without a token is refused");
 ok(parseClipLink(p({ clip: signed.replace("https:", "http:") }), SB) === null, "plain http is refused");
+ok(parseClipLink(p({ clip: `${SB}/storage/v1/object/sign/x/%E0%A4%A.mp3?token=t` }), SB) === null, "a path that cannot be decoded is refused");
 ok(parseClipLink(p({ clip: signed }), undefined) === null, "no Supabase configured means no clips");
 ok(parseClipLink(p({}), SB) === null, "no clip param means nothing to do");
 
