@@ -74,6 +74,7 @@ import {
   keepChartLink, liveSolo, readSavedSettings, settingsOnLoad, trainerStep,
 } from "@/lib/studioState";
 import { CHART_VERSION, loadChart, type Chart } from "@/lib/store/charts";
+import { clipMime, parseClipLink } from "@/lib/clipLink";
 import { extractMelody, fitToRange, playsSingleLine, splitVoices, spreadSeats } from "@/lib/transcribe/voices";
 import {
   DEFAULT_SETTINGS, INSTRUMENTS, STEM_NAMES, type ContourPeaks, type InstrumentId, type NoteEvent, type Part,
@@ -598,6 +599,45 @@ export default function Studio() {
   const audioRef = useRef(audio);
   audioRef.current = audio;
   const demoStarted = useRef(false);
+  /** "Back to the meeting": set when a clip arrives from Catchy (/studio?clip=…). */
+  const [backLink, setBackLink] = useState<string | null>(null);
+  const clipParam = params.get("clip");
+  const clipStarted = useRef<string | null>(null);
+
+  /**
+   * A clip handed over by another 6x7 app (Catchy, when it hears a song in a meeting): a signed link to
+   * a short recording in the shared Supabase project, fetched and loaded like a dropped file.
+   */
+  useEffect(() => {
+    if (!clipParam || clipStarted.current === clipParam) return;
+    clipStarted.current = clipParam;
+    const clip = parseClipLink(params, process.env.NEXT_PUBLIC_SUPABASE_URL);
+    window.history.replaceState(null, "", "/studio");
+    if (!clip) {
+      setError("That link to a clip could not be opened here. Open it again from the meeting.");
+      return;
+    }
+    handedOff.current = true; // the last song must not load over the clip
+    setBackLink(clip.back);
+    if (busyRef.current) {
+      setError(`Wait for “${busyRef.current.label}” to finish, then open the clip again.`);
+      return;
+    }
+    void (async () => {
+      setError(null);
+      setBusy({ label: "Fetching the clip…" });
+      try {
+        const res = await fetch(clip.url);
+        if (!res.ok) throw new Error(res.status === 400 || res.status === 403 ? "the link has expired" : `the server answered ${res.status}`);
+        const blob = await res.blob();
+        await loadFile(new File([blob], clip.fileName, { type: blob.type || clipMime(clip.fileName) }));
+      } catch (e) {
+        const detail = e instanceof Error ? e.message : String(e);
+        setError(`The clip could not be fetched. Open it again from the meeting. (${detail})`);
+        setBusy(null);
+      }
+    })();
+  }, [clipParam, params, loadFile]);
 
   /** The demo song, fetched from this site and loaded like a dropped file. */
   const loadDemo = useCallback(async () => {
@@ -1896,7 +1936,7 @@ export default function Studio() {
         <StatusBanners {...{ error, setError, busy, cancelSplitRef, cancelJob }} />
 
         {/* 1 — load */}
-        <LoadPanel {...{ busy, loadFile, file, wantedSong, audio, helperUp, linkUrl, setLinkUrl, loadFromLink, loadDemo, log }} />
+        <LoadPanel {...{ busy, loadFile, file, wantedSong, audio, helperUp, linkUrl, setLinkUrl, loadFromLink, loadDemo, log, backLink }} />
 
         {audio && (
           <Recipes

@@ -16,10 +16,12 @@ export interface LoadPanelProps {
   /** Load the bundled demo song. */
   loadDemo: () => Promise<void>;
   log: string;
+  /** Where "Back to the meeting" goes, when the song came from a Catchy meeting. */
+  backLink?: string | null;
 }
 
 export default function LoadPanel({
-  busy, loadFile, file, wantedSong, audio, helperUp, linkUrl, setLinkUrl, loadFromLink, loadDemo, log,
+  busy, loadFile, file, wantedSong, audio, helperUp, linkUrl, setLinkUrl, loadFromLink, loadDemo, log, backLink,
 }: LoadPanelProps) {
   return (
     <section className="panel no-print mb-5 p-5">
@@ -81,6 +83,11 @@ export default function LoadPanel({
             <LinkIcon size={15} /> Fetch
           </button>
         </div>
+      )}
+      {backLink && (
+        <p className="mt-3 text-sm">
+          <a className="underline underline-offset-2" href={backLink}>← Back to the meeting</a>
+        </p>
       )}
       {/* always in the page, so a screen reader hears each new line */}
       <p role="status" aria-live="polite" className={log ? "mt-3 text-xs text-faint" : "sr-only"}>{log}</p>
