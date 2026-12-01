@@ -5,7 +5,7 @@ import { COMPANY, companyComplete } from "@/lib/company";
 
 export const metadata = { title: "Privacy — Riffscribe" };
 
-const UPDATED = "19 November 2026";
+const UPDATED = "1 December 2026";
 
 /** What we process, why, and the legal basis (GDPR art. 6). */
 const PROCESSING = [

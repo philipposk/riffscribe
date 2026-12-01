@@ -14,9 +14,9 @@ export const COMPANY: {
   contactEmail: string;
   authority: string;
 } = {
-  legalName: null,
-  cvr: null,
-  address: null,
+  legalName: "6x7",
+  cvr: "46919505",
+  address: "Lykkens Minde 44, 2860 Søborg",
   vatId: null,
   phone: null,
   contactEmail: "admin@6x7.gr",
