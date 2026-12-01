@@ -5,7 +5,7 @@ import { PLANS } from "@/lib/plans";
 
 export const metadata = { title: "Terms — Riffscribe" };
 
-const UPDATED = "19 November 2026";
+const UPDATED = "1 December 2026";
 
 function H({ id, children }: { id?: string; children: React.ReactNode }) {
   return <h2 id={id} className="mb-2 mt-8 scroll-mt-6 text-lg font-medium text-white">{children}</h2>;
