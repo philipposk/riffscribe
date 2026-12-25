@@ -1,5 +1,7 @@
 /** File → AudioBuffer → the exact rate/channel layout each model expects. */
 
+import { ProtectedFileError, isProtectedAudio } from "./protected";
+
 let sharedCtx: AudioContext | null = null;
 export function audioContext() {
   if (!sharedCtx) sharedCtx = new AudioContext();
@@ -8,6 +10,8 @@ export function audioContext() {
 
 export async function fileToAudioBuffer(file: File | Blob): Promise<AudioBuffer> {
   const bytes = await file.arrayBuffer();
+  // Checked first: the decoder takes the bytes away, and its own error would not say why.
+  if (isProtectedAudio(bytes)) throw new ProtectedFileError();
   return audioContext().decodeAudioData(bytes);
 }
 

@@ -29,6 +29,8 @@ function detailOf(e: unknown): string {
 }
 
 export function humanError(e: unknown, context: ErrorContext): string {
+  // Already a full sentence with its next step; "try an m4a" would be wrong advice for a locked m4a.
+  if (e instanceof Error && e.name === "ProtectedFileError") return e.message;
   const sentence = NEXT_STEP[context];
   const detail = detailOf(e);
   return detail && detail !== sentence ? `${sentence} (${detail})` : sentence;

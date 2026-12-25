@@ -23,7 +23,7 @@ interface Props {
 
 export default function Mixer({ tracks, soloed, onChange, onSolo, onDownload, downloadDisabled }: Props) {
   return (
-    <div className="grid gap-2">
+    <div className="grid grid-cols-1 gap-2">
       {tracks.map((t) => {
         const dimmed = soloed !== null && soloed !== t.id;
         return (

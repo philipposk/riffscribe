@@ -21,7 +21,7 @@ import { findSong, lastSong, rememberSong } from "@/lib/store/lastSong";
 import { buildAssistantActions } from "./studio/assistantActions";
 import {
   ENSEMBLES, STEM_LABEL, barsLabel, type Busy, type Channels, type ExportFormat, type GuideTrack, type Source,
-  type StemMode,
+  type StemMode, instrumentPatch,
 } from "./studio/constants";
 import * as exp from "./studio/exports";
 import LoadPanel from "./studio/LoadPanel";
@@ -459,9 +459,15 @@ export default function Studio() {
   const loadFromLink = useCallback(async (link: string) => {
     const base = process.env.NEXT_PUBLIC_FETCH_URL || "http://127.0.0.1:7749";
     setError(null);
-    setBusy({ label: "Fetching the audio through your local helper…" });
+    setBusy({ label: "Fetching the audio through the link helper…" });
     try {
-      const res = await fetch(`${base}/fetch?url=${encodeURIComponent(link)}`, { mode: "cors" });
+      // Only a request that never got an answer means the helper is missing. What the helper
+      // reports back ("Failed to extract…") is about the link, and is shown as it is.
+      const res = await fetch(`${base}/fetch?url=${encodeURIComponent(link)}`, { mode: "cors" }).catch(() => null);
+      if (!res) {
+        setHelperUp(false);
+        throw new Error("The link helper stopped answering. Start it again on this computer, or load the song as a file.");
+      }
       if (!res.ok) {
         const detail = await res.json().catch(() => ({}));
         throw new Error(detail.error || `the helper answered ${res.status}`);
@@ -470,28 +476,25 @@ export default function Studio() {
       const name = decodeURIComponent(link.slice(0, 60)).replace(/[^\w.-]+/g, "-") + ".mp3";
       await loadFile(new File([blob], name, { type: blob.type || "audio/mpeg" }));
     } catch (e) {
-      const why = e instanceof Error ? e.message : String(e);
-      setError(
-        /fetch|network|Failed/i.test(why)
-          ? "Could not reach the local helper. Start it with: node local/fetch-server.mjs"
-          : why
-      );
+      setError(e instanceof Error ? e.message : String(e));
       setBusy(null);
     }
   }, [loadFile]);
 
-  // Is the link helper running on this machine? Checked once, quietly, so the
-  // link box can say something useful instead of failing when it is pressed.
-  useEffect(() => {
+  /** Is the link helper running on this machine? Without it the link box says what it needs. */
+  const checkHelper = useCallback(async (waitMs: number) => {
     const base = process.env.NEXT_PUBLIC_FETCH_URL || "http://127.0.0.1:7749";
-    const stop = new AbortController();
-    const timer = setTimeout(() => stop.abort(), 1500);
-    fetch(`${base}/health`, { mode: "cors", signal: stop.signal })
-      .then((r) => setHelperUp(r.ok))
-      .catch(() => setHelperUp(false))
-      .finally(() => clearTimeout(timer));
-    return () => stop.abort();
+    try {
+      const res = await fetch(`${base}/health`, { mode: "cors", signal: AbortSignal.timeout(waitMs) });
+      setHelperUp(res.ok);
+    } catch {
+      setHelperUp(false);
+    }
   }, []);
+
+  // Once, quietly, on arrival. "Check again" waits longer: the browser may first ask
+  // the person whether this page may reach their own computer.
+  useEffect(() => { void checkHelper(1500); }, [checkHelper]);
 
   /**
    * A drone note for the key of whatever is loaded. Around A3–G#4 so it sits
@@ -1246,6 +1249,12 @@ export default function Studio() {
     return !!(await transcribeFrom(src, which, settings.instrument));
   }
 
+  /** "Which part do you want?" under the stems: write that one out and go to its notes. */
+  async function writePart(from: Source) {
+    setSource(from);
+    if (await runTranscribe(from)) document.getElementById("studio-score")?.scrollIntoView({ behavior: "smooth" });
+  }
+
   /**
    * Write a part for `instrumentId` from one recording (a stem or the mix) and add it.
    *
@@ -1942,7 +1951,7 @@ export default function Studio() {
         <StatusBanners {...{ error, setError, busy, cancelSplitRef, cancelJob }} />
 
         {/* 1 — load */}
-        <LoadPanel {...{ busy, loadFile, file, wantedSong, audio, helperUp, linkUrl, setLinkUrl, loadFromLink, loadDemo, log, backLink: backLink && file?.name === backLink.fileName ? backLink.href : null }} />
+        <LoadPanel {...{ busy, loadFile, file, wantedSong, audio, helperUp, recheckHelper: () => checkHelper(30_000), linkUrl, setLinkUrl, loadFromLink, loadDemo, log, backLink: backLink && file?.name === backLink.fileName ? backLink.href : null }} />
 
         {audio && (
           <Recipes
@@ -1971,6 +1980,8 @@ export default function Studio() {
             <SplitPanel {...{
               busy, runInstant, startAiSplit, aiSplitCautionGb, setAiSplitCautionGb, runDemucs, restored, forgetSong,
               mixTracks, activeSolo, setSoloed, exportTrack, setMix, exportMenu,
+              stemMode: stems ? stemMode : "none", instrument: settings.instrument,
+              setInstrument: (id: InstrumentId) => patch(instrumentPatch(id)), writePart,
             }} />
 
             {/* 3 — practise */}
