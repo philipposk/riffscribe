@@ -10,6 +10,8 @@ export interface LoadPanelProps {
   wantedSong: string | null;
   audio: Channels | null;
   helperUp: boolean | null;
+  /** Look for the link helper again, after starting it. */
+  recheckHelper: () => Promise<void>;
   linkUrl: string;
   setLinkUrl: Setter<string>;
   loadFromLink: (link: string) => Promise<void>;
@@ -21,7 +23,7 @@ export interface LoadPanelProps {
 }
 
 export default function LoadPanel({
-  busy, loadFile, file, wantedSong, audio, helperUp, linkUrl, setLinkUrl, loadFromLink, loadDemo, log, backLink,
+  busy, loadFile, file, wantedSong, audio, helperUp, recheckHelper, linkUrl, setLinkUrl, loadFromLink, loadDemo, log, backLink,
 }: LoadPanelProps) {
   return (
     <section className="panel no-print mb-5 p-5">
@@ -83,6 +85,17 @@ export default function LoadPanel({
             <LinkIcon size={15} /> Fetch
           </button>
         </div>
+      )}
+      {helperUp === false && (
+        <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-faint">
+          <span>
+            Have a YouTube or SoundCloud link? A web page can&rsquo;t open those by itself: it needs the
+            Riffscribe link helper running on this computer. On a phone, load the song as a file.
+          </span>
+          <button type="button" className="btn py-1 text-xs" onClick={() => void recheckHelper()} disabled={!!busy}>
+            Check for the helper again
+          </button>
+        </p>
       )}
       {backLink && (
         <p className="mt-3 text-sm">

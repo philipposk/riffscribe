@@ -176,6 +176,13 @@ pages are `/pricing`, `/songs` (saved songs), `/account` and, for admins,
 switched on, following [`docs/billing-go-live.md`](docs/billing-go-live.md).
 Details and the deploy notes are in `HANDOFF.md`.
 
+## Files that will not open
+
+Songs saved from a streaming service are usually copy-protected: the file looks
+like any other m4a, but its sound is encrypted and nothing outside that service
+can read it. The studio recognises these from the container and says so
+(`src/lib/audio/protected.ts`). It does not unlock them.
+
 ## Loading from a link
 
 There is an optional helper that fetches audio from a URL:
@@ -184,8 +191,8 @@ There is an optional helper that fetches audio from a URL:
 npm run fetch-server     # needs: brew install yt-dlp ffmpeg
 ```
 
-While it is running, the studio shows a "paste a link" box; otherwise the box is
-hidden and you use the file picker.
+While it is running, the studio shows a "paste a link" box; otherwise it says
+that links need the helper and offers to look for it again.
 
 A web page cannot pull audio off YouTube by itself — it is cross-origin and the
 media URLs are signed — so the fetching has to happen outside the browser. The
