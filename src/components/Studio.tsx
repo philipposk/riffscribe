@@ -39,8 +39,7 @@ import ToolsSheet from "./studio/ToolsSheet";
 import { humanError } from "./studio/errors";
 import { loopFromStart, loopToEnd, stepRate, useShortcuts } from "./studio/useShortcuts";
 
-import { fileToAudioBuffer, peaks as peaksOf, toMono, toStereo } from "@/lib/audio/decode";
-import { soundOf } from "@/lib/audio/videoSound";
+import { fileToAudioBuffer, openSong, peaks as peaksOf, toMono, toStereo } from "@/lib/audio/decode";
 import {
   estimateKey, estimateTempo, chromaFromNotes, PITCH_NAMES,
 } from "@/lib/audio/analyze";
@@ -280,8 +279,7 @@ export default function Studio() {
     setBusy({ label: `Decoding ${picked.name}…` });
     try {
       // A screen recording: from here on, the song is just its sound.
-      const f = await soundOf(picked);
-      const buf = await fileToAudioBuffer(f);
+      const { file: f, buffer: buf } = await openSong(picked);
       const stereo = await toStereo(buf, DEMUCS_SAMPLE_RATE);
       if (stale()) return;
       trimRef.current = null;

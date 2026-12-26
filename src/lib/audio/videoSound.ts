@@ -2,9 +2,9 @@
  * The sound of a phone's screen recording (or any mp4/mov video), without the picture.
  *
  * A video can be hundreds of megabytes, nearly all of it picture, and browsers disagree about
- * decoding sound straight out of one. So the AAC track is lifted out as it is, not re-encoded,
- * into a plain .aac file: each frame gets the 7-byte ADTS header that format needs. Only the
- * index and the sound are read, never the picture.
+ * decoding sound straight out of one. So the sound track is lifted out as it is, not re-encoded,
+ * into a sound-only .m4a, with a plain .aac (each frame behind its own 7-byte ADTS header) as the
+ * second choice. Only the index and the sound are read, never the picture.
  */
 
 export const SILENT_VIDEO_MESSAGE =
@@ -109,36 +109,102 @@ function aacConfig(v: DataView, entry: Box): AacConfig | null {
   return { profile: object - 1, rate, channels };
 }
 
-type Track = { config: AacConfig; chunks: { at: number; sizes: number[] }[]; bytes: number };
+type Track = {
+  /** The sound format's four-letter name, "mp4a" for AAC. */
+  format: string;
+  config: AacConfig | null;
+  /** The tables that describe the sound, copied as they are. */
+  tables: Uint8Array<ArrayBuffer>[];
+  timescale: number;
+  duration: number;
+  chunks: { at: number; first: number; count: number; bytes: number }[];
+  sizeOf: (sample: number) => number;
+  bytes: number;
+};
 
-function readTrack(v: DataView, stbl: Box): Track | null {
+function readTrack(v: DataView, mdia: Box): Track | null {
+  const mdhd = dig(v, mdia, "mdhd");
+  const stbl = dig(v, mdia, "minf", "stbl");
+  if (!mdhd || !stbl) return null;
   const kids = boxes(v, stbl);
   const table = (type: string) => kids.find((b) => b.type === type);
-  const stsd = table("stsd"), stsz = table("stsz"), stsc = table("stsc");
+  const stsd = table("stsd"), stts = table("stts"), stsz = table("stsz"), stsc = table("stsc");
   const co = table("stco") ?? table("co64");
-  if (!stsd || !stsz || !stsc || !co) return null;
+  if (!stsd || !stts || !stsz || !stsc || !co) return null;
   const entry = boxes(v, { start: stsd.start + 8, end: stsd.end })[0];
-  const config = entry && aacConfig(v, entry);
-  if (!config) return null;
+  if (!entry) return null;
 
   const fixed = v.getUint32(stsz.start + 4);
   const count = v.getUint32(stsz.start + 8);
+  const sizeOf = (sample: number) => fixed || v.getUint32(stsz.start + 12 + sample * 4);
   const runs = v.getUint32(stsc.start + 4);
   const chunkCount = v.getUint32(co.start + 4);
   const chunks: Track["chunks"] = [];
-  let sample = 0, run = 0, bytes = 0;
+  let sample = 0, run = 0, total = 0;
   for (let c = 0; c < chunkCount && sample < count; c++) {
     while (run + 1 < runs && v.getUint32(stsc.start + 8 + (run + 1) * 12) <= c + 1) run++;
-    const per = v.getUint32(stsc.start + 8 + run * 12 + 4);
-    const sizes: number[] = [];
-    for (let i = 0; i < per && sample < count; i++, sample++) {
-      const size = fixed || v.getUint32(stsz.start + 12 + sample * 4);
-      sizes.push(size);
-      bytes += size;
-    }
-    chunks.push({ at: co.type === "co64" ? u64(v, co.start + 8 + c * 8) : v.getUint32(co.start + 8 + c * 4), sizes });
+    const n = Math.min(v.getUint32(stsc.start + 8 + run * 12 + 4), count - sample);
+    let bytes = 0;
+    if (fixed) bytes = fixed * n;
+    else for (let i = 0; i < n; i++) bytes += sizeOf(sample + i);
+    chunks.push({ at: co.type === "co64" ? u64(v, co.start + 8 + c * 8) : v.getUint32(co.start + 8 + c * 4), first: sample, count: n, bytes });
+    sample += n;
+    total += bytes;
   }
-  return sample ? { config, chunks, bytes } : null;
+  if (!total) return null;
+  const wide = v.getUint8(mdhd.start) === 1;
+  return {
+    format: entry.type,
+    config: aacConfig(v, entry),
+    tables: [stsd, stts, stsc, stsz].map((b) => box(b.type, new Uint8Array(v.buffer as ArrayBuffer, v.byteOffset + b.start, b.end - b.start))),
+    timescale: v.getUint32(mdhd.start + (wide ? 20 : 12)),
+    duration: wide ? u64(v, mdhd.start + 24) : v.getUint32(mdhd.start + 16),
+    chunks,
+    sizeOf,
+    bytes: total,
+  };
+}
+
+const u32 = (...n: number[]) => {
+  const out = new DataView(new ArrayBuffer(n.length * 4));
+  n.forEach((x, i) => out.setUint32(i * 4, x));
+  return new Uint8Array(out.buffer);
+};
+const text = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0));
+
+function box(type: string, ...parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
+  const size = parts.reduce((a, p) => a + p.length, 8);
+  const out = new Uint8Array(size);
+  out.set(u32(size));
+  out.set(text(type), 4);
+  let at = 8;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+
+/** A sound-only MP4 around the same sound: the shape browsers know best, and it can carry any format. */
+function m4a(t: Track, data: Uint8Array<ArrayBuffer>[]): Uint8Array<ArrayBuffer>[] {
+  const brand = box("ftyp", text("M4A "), u32(0), text("M4A mp42isom"));
+  const matrix = u32(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000);
+  const length = Math.min(t.duration, 0xffffffff);
+  const index = (from: number) => {
+    let at = from;
+    const offsets = t.chunks.map((c) => { const here = at; at += c.bytes; return here; });
+    return box("moov",
+      box("mvhd", u32(0, 0, 0, t.timescale, length, 0x10000, 0x01000000, 0, 0), matrix, u32(0, 0, 0, 0, 0, 0, 2)),
+      box("trak",
+        box("tkhd", u32(7, 0, 0, 1, 0, length, 0, 0, 0, 0x01000000), matrix, u32(0, 0)),
+        box("mdia",
+          box("mdhd", u32(0, 0, 0, t.timescale, length, 0x55c40000)),
+          box("hdlr", u32(0, 0), text("soun"), u32(0, 0, 0), new Uint8Array(1)),
+          box("minf",
+            box("smhd", u32(0, 0)),
+            box("dinf", box("dref", u32(0, 1), box("url ", u32(1)))),
+            box("stbl", ...t.tables, box("stco", u32(0, offsets.length, ...offsets)))))));
+  };
+  // the index is as long wherever the sound starts, so measure it first
+  const start = brand.length + index(0).length + 8;
+  return [brand, index(start), u32(t.bytes + 8), text("mdat"), ...data];
 }
 
 function adts({ profile, rate, channels }: AacConfig, frame: number): Uint8Array<ArrayBuffer> {
@@ -153,47 +219,78 @@ function adts({ profile, rate, channels }: AacConfig, frame: number): Uint8Array
   ]);
 }
 
-/**
- * The sound of a video as an .aac file of the same name. Anything that is not a video, or whose
- * sound is stored some other way, comes back untouched for the browser's own decoder to try.
- */
-export async function soundOf(file: File): Promise<File> {
-  if (!isVideoFile(file)) return file;
-  let track: Track | null = null;
-  let sounds = 0;
+/** The sound tracks of a video, the likeliest to be the song first. Null when the index cannot be read. */
+async function soundTracks(file: Blob): Promise<{ sounds: number; tracks: Track[]; pieces: boolean } | null> {
   try {
     const v = await readIndex(file);
-    if (!v) return file;
-    const all = { start: 0, end: v.byteLength };
-    // A recording made in pieces keeps its index in each piece: leave that to the decoder.
-    if (boxes(v, all).some((b) => b.type === "mvex")) return file;
-    for (const trak of boxes(v, all).filter((b) => b.type === "trak")) {
-      const hdlr = dig(v, trak, "mdia", "hdlr");
-      if (!hdlr || fourcc(v, hdlr.start + 8) !== "soun") continue;
+    if (!v) return null;
+    const top = boxes(v, { start: 0, end: v.byteLength });
+    const tracks: Track[] = [];
+    let sounds = 0;
+    for (const trak of top.filter((b) => b.type === "trak")) {
+      const mdia = dig(v, trak, "mdia");
+      const hdlr = mdia && dig(v, mdia, "hdlr");
+      if (!mdia || !hdlr || fourcc(v, hdlr.start + 8) !== "soun") continue;
       sounds++;
-      const stbl = dig(v, trak, "mdia", "minf", "stbl");
-      const t = stbl && readTrack(v, stbl);
-      // With the microphone on there can be two: the song is the one with more in it.
-      if (t && (!track || t.bytes > track.bytes)) track = t;
+      const t = readTrack(v, mdia);
+      if (t) tracks.push(t);
     }
+    // With the microphone on there can be two: the song is the one with more in it. Newer iPhones
+    // can add a spatial copy only Apple's own players read, so AAC goes first.
+    tracks.sort((a, b) => Number(b.format === "mp4a") - Number(a.format === "mp4a") || b.bytes - a.bytes);
+    return { sounds, tracks, pieces: top.some((b) => b.type === "mvex") };
   } catch (e) {
-    if (e instanceof RangeError) return file; // a damaged index
+    if (e instanceof RangeError) return null; // a damaged index
     throw e;
   }
-  if (!sounds) throw new SilentVideoError();
-  if (!track) return file;
+}
 
-  const out: Uint8Array<ArrayBuffer>[] = [];
-  for (const { at, sizes } of track.chunks) {
-    const total = sizes.reduce((a, b) => a + b, 0);
-    const data = new Uint8Array(await file.slice(at, at + total).arrayBuffer());
-    if (data.length < total) break; // cut off: keep what is there
-    let from = 0;
-    for (const size of sizes) {
-      if (size) out.push(adts(track.config, size), data.subarray(from, from + size));
-      from += size;
-    }
+/**
+ * What to try decoding for a song, best first. A sound file is only ever itself. A video gives its
+ * sound as an .m4a, then as plain .aac, then the video as it came.
+ */
+export async function soundsOf(file: File): Promise<File[]> {
+  if (!isVideoFile(file)) return [file];
+  const found = await soundTracks(file);
+  // A recording made in pieces keeps an index in each piece: leave that to the decoder.
+  if (!found || found.pieces) return [file];
+  if (!found.sounds) throw new SilentVideoError();
+  const track = found.tracks[0];
+  if (!track) return [file];
+
+  const data: Uint8Array<ArrayBuffer>[] = [];
+  for (const { at, bytes } of track.chunks) {
+    const part = new Uint8Array(await file.slice(at, at + bytes).arrayBuffer());
+    if (part.length < bytes) return [file]; // cut off
+    data.push(part);
   }
-  if (!out.length) return file;
-  return new File(out, file.name.replace(/\.[^.]+$/, "") + ".aac", { type: "audio/aac", lastModified: file.lastModified });
+  const named = (parts: Uint8Array<ArrayBuffer>[], ext: string, type: string) =>
+    new File(parts, `${file.name.replace(/\.[^.]+$/, "")}.${ext}`, { type, lastModified: file.lastModified });
+  const out = [named(m4a(track, data), "m4a", "audio/mp4")];
+  const { config } = track;
+  if (config) {
+    const frames = track.chunks.flatMap(({ first, count }, c) => {
+      let from = 0;
+      return Array.from({ length: count }, (_, i) => track.sizeOf(first + i)).flatMap((size) => {
+        const frame = data[c].subarray(from, (from += size));
+        return size ? [adts(config, size), frame] : [];
+      });
+    });
+    out.push(named(frames, "aac", "audio/aac"));
+  }
+  return [...out, file];
+}
+
+/** What a file that would not open is made of, for the error message: "mov, 48.2 MB, sound: mp4a + apac". */
+export async function describeSong(file: File): Promise<string> {
+  const start = new Uint8Array(await file.slice(0, 64).arrayBuffer());
+  const words = String.fromCharCode(...start);
+  const kind = /^\s*<(!doctype|html|\?xml)/i.test(words) ? "a web page, not a song" : words.slice(4, 8) === "ftyp" ? `${words.slice(8, 12).trim()} container` : "";
+  const found = words.slice(4, 8) === "ftyp" ? await soundTracks(file) : null;
+  return [
+    file.name.match(/\.([^.]{1,5})$/)?.[1].toLowerCase() || file.type || "no file type",
+    file.size ? `${(file.size / 1e6).toFixed(1)} MB` : "empty",
+    kind,
+    found && `sound: ${found.tracks.map((t) => t.format).join(" + ") || "none readable"}${found.pieces ? ", in pieces" : ""}`,
+  ].filter(Boolean).join(", ");
 }
