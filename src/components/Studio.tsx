@@ -58,7 +58,7 @@ import {
   forgetSplit, getOverdub, getScore, getSession, getStems, packTrack, putOverdub, putScore, putSession,
   putStems, requestPersistence, songKey, unpackTrack,
 } from "@/lib/store/cache";
-import { clearSplitNote, mayRestore, noteRestore, noteSplit, takeSplitNote } from "@/lib/store/splitNote";
+import { clearSplitNote, mayRestore, noteRestore, noteSplit, splitClosedMessage, takeSplitNote } from "@/lib/store/splitNote";
 import { isAppleTouch } from "@/lib/device";
 import { clearBlocks, doneBlocks, getBlock, putBlock } from "@/lib/store/partialSplit";
 import {
@@ -459,11 +459,7 @@ export default function Studio() {
   useEffect(() => {
     const phase = takeSplitNote();
     if (phase) {
-      setError(
-        "The AI split needed more memory than this device had, so the page was closed and opened again. " +
-          "Set a loop around the part you want, press Trim song to loop, and split that. " +
-          `Instant vocal removal works on the whole song. (stopped while ${phase})`
-      );
+      setError(splitClosedMessage(phase));
     }
     const leave = () => { clearSplitNote(); noteRestore(false); };
     window.addEventListener("pagehide", leave);

@@ -12,6 +12,16 @@ export function clearSplitNote(): void {
   try { localStorage.removeItem(KEY); } catch { /* as above */ }
 }
 
+/** What to tell the person. A page closed before any music was split will close for a short part of the song too. */
+export function splitClosedMessage(phase: string): string {
+  const end = `Instant vocal removal works here, on the whole song. (stopped while ${phase})`;
+  return phase === "separating"
+    ? "The AI split needed more memory than this device had, so the page was closed and opened again. " +
+        `Set a loop around the part you want, press Trim song to loop, and split that. ${end}`
+    : "The AI split does not fit in this device's memory: the page was closed while it was still loading, so a " +
+        `shorter song will not help. Use a computer for the AI split. ${end}`;
+}
+
 /** What the split was doing when the page was closed under it, once; null when nothing went wrong. */
 export function takeSplitNote(): string | null {
   try {
