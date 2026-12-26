@@ -49,7 +49,11 @@ export default function LoadPanel({
         <input
           type="file" accept=".mp3,.wav,.m4a,.flac,.ogg,.aac,.mp4,.mov,audio/*,video/*" className="sr-only"
           disabled={!!busy}
-          onChange={(e) => { const f = e.target.files?.[0]; if (f && !busy) void loadFile(f); }}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = ""; // so picking the same file again counts as a new try
+            if (f && !busy) void loadFile(f);
+          }}
         />
       </label>
       {!file && (

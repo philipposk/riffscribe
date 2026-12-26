@@ -245,10 +245,10 @@ export default function PartsPanel({
               </span>
             </div>
           ))}
-          <label className="flex items-center gap-2 text-xs text-faint">
+          <label className="flex flex-wrap items-center gap-2 text-xs text-faint">
             Ensemble size
             <select
-              className="text-xs"
+              className="min-w-0 max-w-full text-xs"
               value={ensembleSize}
               onChange={(e) => setEnsembleSize(Number(e.target.value))}
             >

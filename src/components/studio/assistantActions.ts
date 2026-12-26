@@ -102,7 +102,7 @@ export function buildAssistantActions(ctx: AssistantContext): AssistantActions {
       const mem = await nativeDeviceMemoryGb();
       if (mem != null && mem <= 4) {
         setAiSplitCautionGb(mem);
-        return `This phone reports about ${mem} GB of memory. AI stem split may fail here — the warning on the page can continue anyway. Instant vocal removal still works. The desktop site is the reliable place for the AI split.`;
+        return `This phone reports about ${mem} GB of memory. AI stem split may fail here — the warning on the page can continue anyway. Instant vocal removal still works on stereo recordings. The desktop site is the reliable place for the AI split.`;
       }
       return (await runDemucs())
         ? "The AI split finished — vocals, drums, bass and everything else are separate rows now."

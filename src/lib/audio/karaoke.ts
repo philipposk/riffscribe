@@ -44,6 +44,15 @@ export function isEffectivelyMono(left: Float32Array, right: Float32Array): bool
 
 export const MONO_SPLIT_ERROR = "This recording is mono, so the instant split cannot separate it. Use the AI split.";
 
+/** The same on this device: an iPhone or iPad is not sent to the AI split, which may close its page. */
+export function monoSplitMessage(appleTouch: boolean): string {
+  return appleTouch
+    ? "This recording is mono, so instant vocal removal cannot separate it: that needs a stereo recording. " +
+        "The AI split can, but it may not fit in the memory of an iPhone or iPad, so use a computer for it. " +
+        "You can still get notes here from the full mix, in step 4."
+    : MONO_SPLIT_ERROR;
+}
+
 /**
  * Streams frame by frame (analyse, mask, resynthesise, overlap-add), so memory is a few
  * song-length arrays rather than six whole-song spectrograms.

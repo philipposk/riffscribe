@@ -8,7 +8,7 @@ const NEXT_STEP: Record<ErrorContext, string> = {
   decode:
     "That file could not be opened. Try an mp3, wav, m4a or flac file, or export it again from where it came from.",
   split:
-    "The split did not finish. Try the instant split, or trim the song to your loop and run it again.",
+    "The split did not finish. Try the instant split if the recording is stereo, or trim the song to your loop and run it again.",
   transcribe:
     "The notes could not be written out. Trim the song to your loop, or pick one stem instead of the full mix, and run it again.",
   engine:

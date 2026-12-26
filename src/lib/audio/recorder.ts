@@ -8,6 +8,7 @@
  *  2. Sound takes time to get out of the speakers and back through the mic, so
  *     the take is nudged earlier by the measured round-trip latency.
  */
+import { claimAudio } from "./session";
 import { loadStretch } from "./stretchLoader";
 
 export interface Take {
@@ -26,12 +27,16 @@ export class MicRecorder {
 
   async arm() {
     if (this.stream) return;
+    claimAudio("opened");
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: false,
         noiseSuppression: false,
         autoGainControl: false,
       },
+    }).catch((e) => {
+      claimAudio("closed");
+      throw e;
     });
   }
 
@@ -42,9 +47,7 @@ export class MicRecorder {
   start() {
     if (!this.stream) throw new Error("microphone not armed");
     this.chunks = [];
-    this.mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-      ? "audio/webm;codecs=opus"
-      : "";
+    this.mimeType = ["audio/webm;codecs=opus", "audio/mp4"].find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
     this.recorder = new MediaRecorder(this.stream, this.mimeType ? { mimeType: this.mimeType } : undefined);
     this.recorder.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
     this.recorder.start(200);
@@ -54,7 +57,7 @@ export class MicRecorder {
     return new Promise((resolve, reject) => {
       const rec = this.recorder;
       if (!rec) return reject(new Error("not recording"));
-      rec.onstop = () => resolve(new Blob(this.chunks, { type: this.mimeType || "audio/webm" }));
+      rec.onstop = () => resolve(new Blob(this.chunks, { type: rec.mimeType || this.mimeType || "audio/webm" }));
       rec.stop();
       this.recorder = null;
     });
@@ -68,8 +71,10 @@ export class MicRecorder {
       try { rec.stop(); } catch { /* already stopped */ }
     }
     this.recorder = null;
-    this.stream?.getTracks().forEach((t) => t.stop());
+    if (!this.stream) return;
+    this.stream.getTracks().forEach((t) => t.stop());
     this.stream = null;
+    claimAudio("closed");
   }
 }
 
