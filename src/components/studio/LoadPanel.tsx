@@ -43,11 +43,11 @@ export default function LoadPanel({
       >
         <Upload size={20} className="text-white/50" />
         <span className="text-sm">
-          {file ? <b>{file.name}</b> : "Drop an mp3, wav, m4a, flac or ogg here — or click to pick one"}
+          {file ? <b>{file.name}</b> : "Drop a song or a screen recording here — or click to pick one"}
         </span>
         <span className="text-xs text-faint">Nothing is uploaded. The file never leaves your browser.</span>
         <input
-          type="file" accept=".mp3,.wav,.m4a,.flac,.ogg,.aac,audio/*" className="sr-only"
+          type="file" accept=".mp3,.wav,.m4a,.flac,.ogg,.aac,.mp4,.mov,audio/*,video/*" className="sr-only"
           disabled={!!busy}
           onChange={(e) => { const f = e.target.files?.[0]; if (f && !busy) void loadFile(f); }}
         />
@@ -90,7 +90,8 @@ export default function LoadPanel({
         <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-faint">
           <span>
             Have a YouTube or SoundCloud link? A web page can&rsquo;t open those by itself: it needs the
-            Riffscribe link helper running on this computer. On a phone, load the song as a file.
+            Riffscribe link helper running on this computer. On a phone, record the screen while the song
+            plays, then pick that recording above.
           </span>
           <button type="button" className="btn py-1 text-xs" onClick={() => void recheckHelper()} disabled={!!busy}>
             Check for the helper again
