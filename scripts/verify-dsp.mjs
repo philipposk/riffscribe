@@ -24,7 +24,7 @@ if (!karaoke || !analyze || !fftMod) {
   process.exit(1);
 }
 const { splitCenter, isEffectivelyMono } = karaoke;
-const { onsetEnvelope } = analyze;
+const { onsetEnvelope, estimateTempo } = analyze;
 const { fft, hann } = fftMod;
 
 let failed = 0;
@@ -193,6 +193,40 @@ for (const n of [SR * 0.7 | 0, 5000, 4096]) {
   const got = onsetEnvelope(mono, SR);
   check("onset envelope matches the original", got.fps === want.fps && maxDiff(got.env, want.env) <= 1e-6,
     `max difference ${maxDiff(got.env, want.env)}`);
+}
+
+{
+  // Tempo has to hold for a whole song: a period read to the nearest frame is ~1% out at 160 BPM,
+  // which puts the last bar of a three-minute song several beats from the music.
+  const clicks = (times, seconds) => {
+    const mono = new Float32Array(SR * seconds);
+    for (let i = 0; i < mono.length; i++) mono[i] = 0.01 * rand();
+    for (const t of times) {
+      const s = Math.floor(t * SR);
+      for (let i = 0; i < 1500 && s + i < mono.length; i++) mono[s + i] += Math.sin((2 * Math.PI * 1000 * i) / SR) * Math.exp(-i / 260);
+    }
+    return mono;
+  };
+  const seconds = 60;
+  for (const bpm of [97, 123.4, 160]) {
+    const beat = 60 / bpm, first = 0.3;
+    const times = [];
+    for (let t = first; t < seconds - 0.1; t += beat) times.push(t);
+    const got = estimateTempo(clicks(times, seconds), SR);
+    // how far the grid is from the music at the end of the clip, in beats
+    const adrift = Math.abs(seconds / (60 / got.bpm) - seconds / beat);
+    check(`tempo ${bpm} stays on the beat for a minute`, adrift < 0.1, `${got.bpm} BPM, ${adrift.toFixed(2)} beats adrift`);
+    const off = (((got.offsetSeconds - first) / beat) % 1 + 1.5) % 1 - 0.5;
+    check(`tempo ${bpm} puts beat one on a beat`, Math.abs(off) < 0.12, `${off.toFixed(2)} beats off`);
+  }
+
+  // a player who speeds up steadily: the answer must stay between the slowest and fastest beat
+  const times = [];
+  for (let t = 0.3, beat = 0.52; t < seconds - 0.1; t += beat, beat *= 0.9985) times.push(t);
+  const gaps = times.slice(1).map((t, i) => t - times[i]);
+  const drifting = estimateTempo(clicks(times, seconds), SR).bpm;
+  check("a drifting player still gets a tempo they played", drifting >= 60 / Math.max(...gaps) - 1 && drifting <= 60 / Math.min(...gaps) + 1,
+    `${drifting} BPM, played ${(60 / Math.max(...gaps)).toFixed(1)}-${(60 / Math.min(...gaps)).toFixed(1)}`);
 }
 
 if (failed) {
