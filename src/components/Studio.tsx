@@ -24,6 +24,7 @@ import {
   type StemMode, instrumentPatch,
 } from "./studio/constants";
 import * as exp from "./studio/exports";
+import { useWakeLock } from "./studio/useWakeLock";
 import LoadPanel from "./studio/LoadPanel";
 import PartsPanel from "./studio/PartsPanel";
 import PlayerBar from "./studio/PlayerBar";
@@ -39,8 +40,7 @@ import ToolsSheet from "./studio/ToolsSheet";
 import { humanError } from "./studio/errors";
 import { loopFromStart, loopToEnd, stepRate, useShortcuts } from "./studio/useShortcuts";
 
-import { fileToAudioBuffer, peaks as peaksOf, toMono, toStereo } from "@/lib/audio/decode";
-import { soundOf } from "@/lib/audio/videoSound";
+import { fileToAudioBuffer, openSong, peaks as peaksOf, toMono, toStereo } from "@/lib/audio/decode";
 import {
   estimateKey, estimateTempo, chromaFromNotes, PITCH_NAMES,
 } from "@/lib/audio/analyze";
@@ -58,6 +58,8 @@ import {
   forgetSplit, getOverdub, getScore, getSession, getStems, packTrack, putOverdub, putScore, putSession,
   putStems, requestPersistence, songKey, unpackTrack,
 } from "@/lib/store/cache";
+import { clearSplitNote, noteSplit, takeSplitNote } from "@/lib/store/splitNote";
+import { isAppleTouch } from "@/lib/device";
 import { clearBlocks, doneBlocks, getBlock, putBlock } from "@/lib/store/partialSplit";
 import {
   channelsToAudioBuffer, lastTranscriptionRanIn, toModelInput, transcribeAudio, transcribeAudioFull,
@@ -276,12 +278,12 @@ export default function Studio() {
     // A split still running belongs to the song being replaced.
     cancelSplitRef.current?.();
     cancelSplitRef.current = null;
-    setError(null);
+    // Bringing the last song back must not wipe what the page said on arrival.
+    if (!restoring) setError(null);
     setBusy({ label: `Decoding ${picked.name}…` });
     try {
       // A screen recording: from here on, the song is just its sound.
-      const f = await soundOf(picked);
-      const buf = await fileToAudioBuffer(f);
+      const { file: f, buffer: buf } = await openSong(picked);
       const stereo = await toStereo(buf, DEMUCS_SAMPLE_RATE);
       if (stale()) return;
       trimRef.current = null;
@@ -444,6 +446,23 @@ export default function Studio() {
     void lastSong().then((f) => { if (f && !cancelled && !handedOff.current) void loadFile(f, true); });
     return () => { cancelled = true; };
   }, [loadFile]);
+
+  /** Did the phone close this page in the middle of an AI split? Leaving on purpose takes the note away. */
+  useEffect(() => {
+    const phase = takeSplitNote();
+    if (phase) {
+      setError(
+        "The AI split needed more memory than this device had, so the page was closed and opened again. " +
+          "Set a loop around the part you want, press Trim song to loop, and split that. " +
+          `Instant vocal removal works on the whole song. (stopped while ${phase})`
+      );
+    }
+    window.addEventListener("pagehide", clearSplitNote);
+    return () => window.removeEventListener("pagehide", clearSplitNote);
+  }, []);
+
+  // A phone that locks its screen halfway stops the work.
+  useWakeLock(!!busy);
 
   /** Leaving mid-job loses it — a split cannot resume halfway. Ask first. */
   useEffect(() => {
@@ -1031,11 +1050,13 @@ export default function Studio() {
         { done: doneBlocks, get: getBlock, put: putBlock, clear: clearBlocks },
         (p) => {
           if (!current()) return;
+          if (p.phase !== "log") noteSplit(p.phase === "separate" ? "separating" : p.phase === "prepare" ? "preparing the model" : "downloading the model");
           if (p.phase === "download") setBusy({ label: `Downloading model (one time, ~180 MB) ${p.message ?? ""}`, value: p.value });
           else if (p.phase === "prepare") setBusy({ label: "Preparing the model — this takes a moment…" });
           else if (p.phase === "separate") setBusy({ label: `Separating stems ${p.message ?? ""}`, value: p.value });
           else if (p.message) setLog(p.message);
-        }
+        },
+        isAppleTouch()
       );
       cancelSplitRef.current = cancel;
       const result = await promise;
@@ -1063,6 +1084,7 @@ export default function Studio() {
       );
       return null;
     } finally {
+      clearSplitNote();
       if (current()) {
         cancelSplitRef.current = null;
         setBusy(null);

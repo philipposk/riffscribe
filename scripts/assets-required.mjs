@@ -9,6 +9,8 @@ export const REQUIRED_ASSETS = [
   "models/basic-pitch/group1-shard1of1.bin",
   "ort/ort-wasm-simd-threaded.jsep.wasm",
   "ort/ort-wasm-simd-threaded.jsep.mjs",
+  "ort/ort-wasm-simd-threaded.wasm",
+  "ort/ort-wasm-simd-threaded.mjs",
   "vendor/SignalsmithStretch.mjs",
   "alphatab/font",
   "alphatab/alphaTab.mjs",

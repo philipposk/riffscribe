@@ -52,8 +52,8 @@ async function copyAlphaTabScripts() {
 // threaded SIMD builds are copied — the full dist folder is hundreds of MB and
 // would blow past the deployment size limit.
 // The default `import * as ort from "onnxruntime-web"` entry point resolves to
-// the jsep build (WebGPU + threaded WASM), so that is the only pair we need.
-const ORT_KEEP = /^ort-wasm-simd-threaded\.jsep\.(wasm|mjs)$/;
+// the jsep build (WebGPU + threaded WASM); "onnxruntime-web/wasm", used on iPhones, to the plain pair.
+const ORT_KEEP = /^ort-wasm-simd-threaded(\.jsep)?\.(wasm|mjs)$/;
 
 async function copyOrtWasm() {
   const dist = join(nm, "onnxruntime-web/dist");
