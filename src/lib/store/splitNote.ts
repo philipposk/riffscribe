@@ -22,3 +22,30 @@ export function takeSplitNote(): string | null {
     return null;
   }
 }
+
+/*
+ * The same for bringing back the last song on arrival. If that is what closed the page, doing it
+ * again on every visit would lock the person out of the studio for good.
+ */
+const RESTORE_KEY = "riffscribe-restore-running";
+let blocked: boolean | null = null;
+
+/** May the last song be opened by itself? No, once, after a visit that closed while doing it. */
+export function mayRestore(): boolean {
+  try {
+    blocked ??= localStorage.getItem(RESTORE_KEY) !== null;
+    if (blocked) localStorage.removeItem(RESTORE_KEY);
+  } catch {
+    blocked = false;
+  }
+  return !blocked;
+}
+
+export function noteRestore(running: boolean): void {
+  try {
+    if (running) localStorage.setItem(RESTORE_KEY, "1");
+    else localStorage.removeItem(RESTORE_KEY);
+  } catch {
+    /* private mode: no note */
+  }
+}

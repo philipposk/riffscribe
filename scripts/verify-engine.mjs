@@ -29,6 +29,7 @@ export function loadStretch() {
 registerHooks({
   resolve(spec, ctx, next) {
     if (spec === "./stretchLoader" && ctx.parentURL?.endsWith("/engine.ts")) return { url: FAKE_STRETCH, shortCircuit: true };
+    if (spec.startsWith(".") && ctx.parentURL?.includes("/src/") && !/\.ts$/.test(spec)) spec += ".ts";
     return next(spec, ctx);
   },
 });
@@ -201,6 +202,30 @@ const playingBuffers = (e) => [...e.voices.values()].filter((v) => v.source).map
   check("loading new tracks keeps the same, open context", e.ctx === ctx && !ctx.closed);
   await e.dispose();
   check("dispose closes it", ctx.closed && e.ctx === null);
+}
+
+/* ------------------------------------------------- 7. what an iPhone does */
+{
+  const e = new PracticeEngine();
+  await e.load([track("a")], SR);
+  await e.play(2);
+  e.ctx.currentTime += 1;
+  e.ctx.state = "interrupted";
+  e.ctx.onstatechange();
+  check("a phone call shows as paused, at the right place", !e.state().playing && e.state().time > 2.5, `${e.state().time}`);
+  await e.play();
+  check("Play carries on afterwards", e.state().playing && e.ctx.state === "running");
+
+  const { claimAudio } = await import("../src/lib/audio/session.ts");
+  const audioSession = { type: "auto" };
+  Object.defineProperty(globalThis, "navigator", { value: { audioSession, userAgent: "" }, configurable: true });
+  e.warm();
+  check("playing is not muted by the silent switch", audioSession.type === "playback");
+  claimAudio("opened");
+  e.warm();
+  check("Play does not close an open microphone", audioSession.type === "play-and-record");
+  claimAudio("closed");
+  check("closing the microphone goes back to playback", audioSession.type === "playback");
 }
 
 if (failed) {

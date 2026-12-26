@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Mic, Music4, Square } from "lucide-react";
 
 import { noteName } from "@/lib/audio/analyze";
+import { claimAudio } from "@/lib/audio/session";
 import { Drone, detectPitch, type Reading } from "@/lib/audio/tuner";
 
 /** Two octaves either side of middle C covers the tonic of anything sane. */
@@ -40,6 +41,7 @@ export default function Tuner({ suggestedTonic, active = true }: { suggestedToni
   const stopListening = useCallback(() => {
     if (timer.current != null) clearInterval(timer.current);
     timer.current = null;
+    if (stream.current) claimAudio("closed");
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
     void ctx.current?.close().catch(() => {});
@@ -60,11 +62,12 @@ export default function Tuner({ suggestedTonic, active = true }: { suggestedToni
   async function startListening() {
     setError(null);
     try {
+      claimAudio("opened");
       const s = await navigator.mediaDevices.getUserMedia({
         // The browser's cleanup is tuned for speech and will fight an
         // instrument — it gates quiet notes and shifts pitch slightly.
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-      });
+      }).catch((e) => { claimAudio("closed"); throw e; });
       stream.current = s;
       const c = new AudioContext();
       ctx.current = c;
