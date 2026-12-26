@@ -13,8 +13,8 @@ The weights were chosen on these same clips, so expect less on other music.
 | Clip | loudest | highest | lead line |
 |---|---|---|---|
 | Real quartet, trumpet | 108/139 +83, 0.66 | 105/139 +84, 0.64 | 103/139 +8, 0.82 |
-| Made quartet, trumpet | 109/138 +90, 0.65 | 105/138 +98, 0.62 | 121/138 +2, 0.93 |
-| Trumpet and piano | 110/138 +54, 0.73 | 101/138 +70, 0.65 | 113/138 +3, 0.89 |
+| Made quartet, trumpet | 109/138 +90, 0.65 | 105/138 +98, 0.62 | 120/138 +3, 0.92 |
+| Trumpet and piano | 110/138 +54, 0.73 | 101/138 +70, 0.65 | 114/138 +3, 0.89 |
 | Sax, organ, bass | 63/79 +36, 0.71 | 39/79 +63, 0.43 | 65/79 +0, 0.90 |
 | Violin, guitar, bass | 55/69 +82, 0.53 | 64/69 +83, 0.59 | 64/69 +1, 0.96 |
 | Flute, piano, bass | 67/78 +24, 0.79 | 74/78 +18, 0.87 | 74/78 +7, 0.93 |
@@ -27,3 +27,6 @@ The weights were chosen on these same clips, so expect less on other music.
 Most of the right notes still missing are repeats of the same pitch: `cleanMonoLine` joins them,
 because the model also restarts one held note with vibrato, and the gap alone does not tell the two
 apart.
+
+When the lead rests for longer than about five seconds, only the band is near, and the loudest of it
+is written as the lead.

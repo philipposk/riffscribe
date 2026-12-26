@@ -272,7 +272,7 @@ export default function ScoreView({
           />
           {pick && selectedBeat != null && (
             <div
-              className="pointer-events-none absolute rounded-sm"
+              className="no-print pointer-events-none absolute rounded-sm"
               style={{
                 left: pick.x + 8,
                 top: pick.y + 8,
@@ -285,7 +285,7 @@ export default function ScoreView({
           )}
           {playAlong && cursor && (
             <div
-              className="pointer-events-none absolute rounded-sm"
+              className="no-print pointer-events-none absolute rounded-sm"
               style={{
                 left: cursor.x + 8,
                 top: cursor.y + 8,

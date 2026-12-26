@@ -43,7 +43,10 @@ const LEAP_FREE = 4;
 const LEAP_FADE = 0.5;
 /** Notes of one line start at least this far apart. */
 const MIN_STEP = 0.05;
-/** How many earlier notes a note may follow on from. */
+/**
+ * How many earlier notes are each tried as the one before. Of all notes older than that only the
+ * best line's end is tried, which is how a line rests through a long stretch of accompaniment.
+ */
 const LOOK_BACK = 60;
 
 /**
@@ -151,6 +154,23 @@ function playsAlone(notes: NoteEvent[]): boolean {
 }
 
 /**
+ * The note, no longer than `room`. Pitch bends are spread evenly over a note, so they are read
+ * again at the new spacing: each keeps the moment it was heard.
+ */
+function shorten(note: NoteEvent, room: number): NoteEvent {
+  if (note.durationSeconds <= room) return { ...note };
+  const bends = note.pitchBends;
+  if (!bends?.length) return { ...note, durationSeconds: room };
+  const share = room / note.durationSeconds;
+  const kept = Math.max(1, Math.round(bends.length * share));
+  return {
+    ...note,
+    durationSeconds: room,
+    pitchBends: Array.from({ length: kept }, (_, i) => bends[Math.min(bends.length - 1, Math.round((i * share * bends.length) / kept))]),
+  };
+}
+
+/**
  * One line, one note at a time: the lead instrument's. Pass the recording the notes came from when
  * there is one; without it the choice rests on the model's loudness and the notes' height. Notes of
  * an instrument recorded alone come back as they are, for `cleanMonoLine` to tidy.
@@ -165,11 +185,15 @@ export function pickLead(found: NoteEvent[], audio: LeadAudio | null = null): No
   // best[i]: the best total of a line that ends on note i; before[i]: the note it follows, or -1
   const best = new Array<number>(notes.length);
   const before = new Array<number>(notes.length).fill(-1);
-  let last = -1, top = 0;
+  let last = -1, top = 0, older = -1;
   for (let i = 0; i < notes.length; i++) {
     const n = notes[i];
     let sum = 0;
-    for (let j = i - 1; j >= Math.max(0, i - LOOK_BACK); j--) {
+    const oldest = Math.max(0, i - LOOK_BACK);
+    if (oldest > 0 && (older < 0 || best[oldest - 1] > best[older])) older = oldest - 1;
+    for (let k = i - 1; k >= oldest - 1; k--) {
+      const j = k < oldest ? older : k;
+      if (j < 0) break;
       const p = notes[j];
       const step = n.startTimeSeconds - p.startTimeSeconds;
       if (step < MIN_STEP) continue;
@@ -188,7 +212,7 @@ export function pickLead(found: NoteEvent[], audio: LeadAudio | null = null): No
   for (let i = last; i >= 0; i = before[i]) {
     const next = line[0];
     const room = next ? next.startTimeSeconds - notes[i].startTimeSeconds : Infinity;
-    line.unshift({ ...notes[i], durationSeconds: Math.min(notes[i].durationSeconds, room) });
+    line.unshift(shorten(notes[i], room));
   }
   return line;
 }

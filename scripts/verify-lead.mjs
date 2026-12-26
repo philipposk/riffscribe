@@ -73,6 +73,24 @@ check("a quiet verse keeps its line beside a loud chorus", () => {
   assert.deepEqual(pitches(pickLead([...quiet, ...loud])), [...TUNE, ...TUNE]);
 });
 
+check("the line rests through a long stretch of accompaniment", () => {
+  const phrase = (at) => Array.from({ length: 10 }, (_, i) => note(at + i * 0.5, 0.45, 74 + (i % 3), 0.8));
+  // 16 four-note chords: more notes than each note looks back over
+  const chords = Array.from({ length: 16 }, (_, i) => [48, 52, 55, 59].map((p) => note(5 + i * 0.2, 0.18, p, 0.2))).flat();
+  const both = [...phrase(0), ...phrase(8.4)];
+  assert.deepEqual(pickLead([...chords, ...both]), both);
+});
+
+check("a note cut short keeps its pitch bends in time", () => {
+  // two seconds long, bending up at 0.8 s, cut off by the next lead note at 1 s
+  const bent = { ...note(0, 2, 74, 0.8), pitchBends: Array.from({ length: 100 }, (_, i) => (i < 40 ? 0 : 3)) };
+  const under = [0, 0.5, 1, 1.5].flatMap((t) => [48, 52, 55].map((p) => note(t, 0.45, p, 0.2)));
+  const [cut] = pickLead([bent, note(1, 1, 79, 0.9), ...under]);
+  assert.equal(cut.durationSeconds, 1);
+  assert.equal(cut.pitchBends.length, 50);
+  assert.equal(cut.pitchBends.indexOf(3), 40);
+});
+
 check("one instrument recorded alone goes through whole, soft notes too", () => {
   const solo = melody.map((n, i) => ({ ...n, amplitude: i === 3 ? 0.1 : 0.7 }));
   assert.deepEqual(pickLead(solo), solo);
