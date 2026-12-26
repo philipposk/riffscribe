@@ -43,7 +43,7 @@ src/components/      Studio.tsx (the state and wiring) and studio/ (what was spl
 src/lib/audio/       decode, fft, karaoke (instant split), stems (client), engine
                      (playback), guide + guideLine + body + room + envelope (the guide
                      synth), recorder, tuner, wav + mp3
-src/lib/transcribe/  basicPitch + runner, cleanup, monoline, contour, register, quantize,
+src/lib/transcribe/  basicPitch + runner, cleanup, monoline, lead, contour, register, quantize,
                      tab, voices, spelling, engrave, compare (take marking), alphatex,
                      musicxml, midi
 src/lib/store/       cache.ts (stems, transcriptions, mixer, last take on the device),

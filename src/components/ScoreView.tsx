@@ -30,6 +30,9 @@ interface Props {
   selectedBeat?: number | null;
 }
 
+/** Printable width of A4 or Letter with ordinary margins, in CSS pixels (the narrower, rounded down). */
+const PAPER_WIDTH = 680;
+
 interface Rect { x: number; y: number; w: number; h: number }
 
 export default function ScoreView({
@@ -227,8 +230,14 @@ export default function ScoreView({
     const el = host.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     let lastWidth = el.clientWidth;
+    const fitPaper = (w: number) =>
+      el.style.setProperty("--print-fit", String(Math.min(1, PAPER_WIDTH / w)));
+    if (lastWidth > 0) fitPaper(lastWidth);
     const ro = new ResizeObserver(() => {
+      // laying the page out for paper is not a resize: engraving again would blank the print
+      if (window.matchMedia?.("print").matches) return;
       const w = el.clientWidth;
+      if (w > 0) fitPaper(w);
       if (w > 0 && Math.abs(w - lastWidth) > 24) {
         lastWidth = w;
         api.current?.render();
@@ -250,8 +259,8 @@ export default function ScoreView({
         ref={viewport}
         className={
           playAlong
-            ? "at-viewport relative overflow-y-auto overflow-x-hidden rounded-xl bg-white"
-            : "relative overflow-x-auto rounded-xl bg-white"
+            ? "score-viewport relative overflow-y-auto overflow-x-hidden rounded-xl bg-white"
+            : "score-viewport relative overflow-x-auto rounded-xl bg-white"
         }
         style={playAlong ? { height: "min(65vh, 620px)" } : undefined}
       >
@@ -263,7 +272,7 @@ export default function ScoreView({
           />
           {pick && selectedBeat != null && (
             <div
-              className="pointer-events-none absolute rounded-sm"
+              className="no-print pointer-events-none absolute rounded-sm"
               style={{
                 left: pick.x + 8,
                 top: pick.y + 8,
@@ -276,7 +285,7 @@ export default function ScoreView({
           )}
           {playAlong && cursor && (
             <div
-              className="pointer-events-none absolute rounded-sm"
+              className="no-print pointer-events-none absolute rounded-sm"
               style={{
                 left: cursor.x + 8,
                 top: cursor.y + 8,

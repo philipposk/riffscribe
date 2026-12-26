@@ -131,8 +131,32 @@ input[type="text"] {
   .no-print {
     display: none !important;
   }
-  .at-wrap {
+  /* only the score prints: no dark page or panel behind it */
+  html {
+    /* a dark color scheme paints the paper black wherever nothing else does */
+    color-scheme: light !important;
+  }
+  html,
+  body,
+  body *:not(svg, svg *) {
     background: #fff !important;
+  }
+  .panel {
+    border: 0 !important;
     padding: 0 !important;
+    box-shadow: none !important;
+  }
+  /* "Follow the music" keeps the score in a scrolling box, and paper cannot scroll */
+  .score-viewport {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .at-wrap {
+    padding: 0 !important;
+    /* the score is engraved to the screen's width; ScoreView works out what fits the paper */
+    zoom: var(--print-fit, 1);
+  }
+  .at-wrap svg {
+    break-inside: avoid;
   }
 }
