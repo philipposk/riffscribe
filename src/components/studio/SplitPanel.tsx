@@ -9,6 +9,8 @@ import ExportMenu, { type ExportMenuProps } from "./ExportMenu";
 export interface SplitPanelProps {
   busy: Busy;
   runInstant: () => Promise<boolean>;
+  /** Set when the song is mono: why the instant split cannot work, and what can. */
+  monoNote: string | null;
   startAiSplit: () => Promise<void>;
   aiSplitCautionGb: number | null;
   setAiSplitCautionGb: Setter<number | null>;
@@ -41,7 +43,7 @@ const WRITABLE: Record<Exclude<StemMode, "none">, { id: Source; label: string; h
 };
 
 export default function SplitPanel({
-  busy, runInstant, startAiSplit, aiSplitCautionGb, setAiSplitCautionGb, runDemucs, restored, forgetSong,
+  busy, runInstant, monoNote, startAiSplit, aiSplitCautionGb, setAiSplitCautionGb, runDemucs, restored, forgetSong,
   mixTracks, activeSolo, setSoloed, exportTrack, setMix, exportMenu, stemMode, instrument, setInstrument, writePart,
 }: SplitPanelProps) {
   return (
@@ -59,11 +61,14 @@ export default function SplitPanel({
           {busy && /model|Separating/i.test(busy.label) ? "Separating…" : "AI split into 4 stems"}
         </button>
       </div>
+      {monoNote && stemMode === "none" && (
+        <p className="mb-4 rounded-md border border-amber-400/40 bg-amber-950/40 px-3 py-2 text-xs text-amber-100">{monoNote}</p>
+      )}
       {aiSplitCautionGb != null && (
         <div className="mb-4 rounded-md border border-amber-400/40 bg-amber-950/40 px-3 py-2 text-xs text-amber-100">
           <p>
             This phone reports about {aiSplitCautionGb} GB of memory. AI stem split may fail here.
-            The desktop site is the reliable place for it. Instant vocal removal is unaffected.
+            The desktop site is the reliable place for it. Instant vocal removal still works on stereo recordings.
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button
@@ -93,7 +98,7 @@ export default function SplitPanel({
         </p>
       )}
       <p className="mb-4 text-xs text-faint">
-        Instant is phase-based: no download, about a second, decent on most pop mixes.
+        Instant is phase-based: no download, about a second, decent on most pop mixes, stereo recordings only.
         The AI split runs Demucs on your machine — first run pulls a ~180 MB model, then it is cached.
         Stems are kept on this device afterwards, so a song is only ever separated once.
       </p>

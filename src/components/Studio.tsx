@@ -51,7 +51,7 @@ import {
   DEMUCS_SAMPLE_RATE, SPLIT_PAUSED, partialKey, separateInstantAsync, separateResumable, type StemSet,
 } from "@/lib/audio/stems";
 import { BODY_SCALE } from "@/lib/audio/body";
-import { isEffectivelyMono, MONO_SPLIT_ERROR } from "@/lib/audio/karaoke";
+import { isEffectivelyMono, MONO_SPLIT_ERROR, monoSplitMessage } from "@/lib/audio/karaoke";
 import { loudnessCurve } from "@/lib/audio/envelope";
 import { renderGuide } from "@/lib/audio/guideClient";
 import {
@@ -997,6 +997,11 @@ export default function Studio() {
   }
 
   /** Each job below answers whether it finished, so the assistant does not report success after a failure. */
+  const monoNote = useMemo(
+    () => (audio && isEffectivelyMono(audio.left, audio.right) ? monoSplitMessage(isAppleTouch()) : null),
+    [audio],
+  );
+
   async function runInstant(): Promise<boolean> {
     return !!(await splitInstant());
   }
@@ -1030,7 +1035,7 @@ export default function Studio() {
     } catch (e) {
       // A mono file is not a failed split: say only what to do instead.
       const isMono = e instanceof Error && e.message === MONO_SPLIT_ERROR;
-      if (my === loadSeq.current) setError(isMono ? MONO_SPLIT_ERROR : humanError(e, "split"));
+      if (my === loadSeq.current) setError(isMono ? monoSplitMessage(isAppleTouch()) : humanError(e, "split"));
       return null;
     } finally {
       if (my === loadSeq.current) setBusy(null);
@@ -1084,7 +1089,7 @@ export default function Studio() {
       const native = await isNativePlatform();
       setError(
         native
-          ? `This phone could not finish the AI stem split. The desktop site is the reliable place for it. Instant vocal removal still works on this phone. (${detail})`
+          ? `This phone could not finish the AI stem split. The desktop site is the reliable place for it. Instant vocal removal still works on this phone for stereo recordings. (${detail})`
           : humanError(e, "split"),
       );
       return null;
@@ -1467,6 +1472,10 @@ export default function Studio() {
     let usedMode: StemMode = stemMode;
     // The instant split cannot separate a mono recording: the AI split can.
     const mono = !set && quality === "quick" && isEffectivelyMono(audio.left, audio.right);
+    if (mono && isAppleTouch()) {
+      setError(monoSplitMessage(true));
+      return;
+    }
     if (mono) setLog("Mono recording: using the AI split.");
     if (!set && quality === "quick" && !mono) {
       set = await splitInstant();
@@ -2008,7 +2017,7 @@ export default function Studio() {
           <>
             {/* 2 — stems */}
             <SplitPanel {...{
-              busy, runInstant, startAiSplit, aiSplitCautionGb, setAiSplitCautionGb, runDemucs, restored, forgetSong,
+              busy, runInstant, monoNote, startAiSplit, aiSplitCautionGb, setAiSplitCautionGb, runDemucs, restored, forgetSong,
               mixTracks, activeSolo, setSoloed, exportTrack, setMix, exportMenu,
               stemMode: stems ? stemMode : "none", instrument: settings.instrument,
               setInstrument: (id: InstrumentId) => patch(instrumentPatch(id)), writePart,

@@ -41,8 +41,8 @@ export default function AiSplitConfirm({ open, durationSeconds, hasLoop, onChoic
         <p>
           {isAppleTouch() ? (
             <>
-              On an iPhone or iPad this is slow, and a long song can need more memory than the device has. Keep this
-              page open: finished parts are saved as it goes.
+              On an iPhone or iPad this may need more memory than the device has. If so, the page closes and opens
+              again without a split, and a computer is the place for it.
             </>
           ) : (
             <>
@@ -50,7 +50,7 @@ export default function AiSplitConfirm({ open, durationSeconds, hasLoop, onChoic
               <span className="text-[var(--color-faint)]"> (rough estimate)</span>.
             </>
           )}
-          {hasLoop
+          {isAppleTouch() ? null : hasLoop
             ? " Trimming to your loop first makes it much quicker."
             : " Set a loop on the waveform first if you only need part of the song: trimmed songs split much quicker."}
         </p>

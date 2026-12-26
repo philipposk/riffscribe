@@ -23,7 +23,7 @@ if (!karaoke || !analyze || !fftMod) {
   console.log("run with: node --experimental-strip-types scripts/verify-dsp.mjs");
   process.exit(1);
 }
-const { splitCenter, isEffectivelyMono } = karaoke;
+const { splitCenter, isEffectivelyMono, monoSplitMessage } = karaoke;
 const { onsetEnvelope } = analyze;
 const { fft, hann } = fftMod;
 
@@ -171,6 +171,8 @@ for (const n of [SR * 0.7 | 0, 5000, 4096]) {
 
 {
   const [l] = stereoMix(SR);
+  check("a mono song on an iPhone is sent to a computer or the full mix, not to the AI split there",
+    /computer/.test(monoSplitMessage(true)) && /full mix/.test(monoSplitMessage(true)) && !/Use the AI split/.test(monoSplitMessage(true)));
   check("identical channels count as mono", isEffectivelyMono(l, Float32Array.from(l)));
   let threw = null;
   try { splitCenter(l, Float32Array.from(l), SR); } catch (e) { threw = e; }

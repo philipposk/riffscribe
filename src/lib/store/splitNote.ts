@@ -14,7 +14,7 @@ export function clearSplitNote(): void {
 
 /** What to tell the person. A page closed before any music was split will close for a short part of the song too. */
 export function splitClosedMessage(phase: string): string {
-  const end = `Instant vocal removal works here, on the whole song. (stopped while ${phase})`;
+  const end = `If the recording is stereo, instant vocal removal works here on the whole song. (stopped while ${phase})`;
   return phase === "separating"
     ? "The AI split needed more memory than this device had, so the page was closed and opened again. " +
         `Set a loop around the part you want, press Trim song to loop, and split that. ${end}`
