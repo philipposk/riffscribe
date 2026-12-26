@@ -15,6 +15,8 @@
  * At 100% speed and no transpose nothing is rendered at all — the original
  * audio is played as-is, so pressing play is instant.
  */
+import { isAppleTouch } from "../device";
+import { claimAudio } from "./session";
 import { loadStretch } from "./stretchLoader";
 
 export interface EngineTrack {
@@ -46,9 +48,10 @@ const key = (rate: number, semitones: number) => `${rate.toFixed(3)}|${semitones
 /**
  * Speed/pitch settings kept rendered at once. Each is a full-song copy of every track
  * (~140 MB per track for a 4-minute song at 60%), so only the current setting and one
- * other — the one before, or the speed trainer's next step — are kept.
+ * other — the one before, or the speed trainer's next step — are kept. An iPhone closes a page
+ * that holds too much, so there only the current one is (and the trainer's next, until used).
  */
-const MAX_RENDERS = 2;
+const MAX_RENDERS = isAppleTouch() ? 1 : 2;
 
 export class PracticeEngine {
   ctx: AudioContext | null = null;
@@ -167,7 +170,15 @@ export class PracticeEngine {
    * anything that waits, such as a count-in.
    */
   warm(): AudioContext {
-    if (!this.ctx) this.ctx = new AudioContext({ sampleRate: this.sampleRate });
+    claimAudio();
+    if (!this.ctx) {
+      const ctx = new AudioContext({ sampleRate: this.sampleRate });
+      // A phone call or a locked screen stops the clock too: show paused, so Play carries on from there.
+      ctx.onstatechange = () => {
+        if (ctx === this.ctx && this.playing && ctx.state !== "running") void this.pause();
+      };
+      this.ctx = ctx;
+    }
     if (this.ctx.state !== "running") void this.ctx.resume().catch(() => {});
     return this.ctx;
   }

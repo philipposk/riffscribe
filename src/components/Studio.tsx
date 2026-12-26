@@ -58,7 +58,7 @@ import {
   forgetSplit, getOverdub, getScore, getSession, getStems, packTrack, putOverdub, putScore, putSession,
   putStems, requestPersistence, songKey, unpackTrack,
 } from "@/lib/store/cache";
-import { clearSplitNote, noteSplit, takeSplitNote } from "@/lib/store/splitNote";
+import { clearSplitNote, mayRestore, noteRestore, noteSplit, takeSplitNote } from "@/lib/store/splitNote";
 import { isAppleTouch } from "@/lib/device";
 import { clearBlocks, doneBlocks, getBlock, putBlock } from "@/lib/store/partialSplit";
 import {
@@ -443,7 +443,15 @@ export default function Studio() {
   useEffect(() => {
     let cancelled = false;
     // A chart handed over from My songs brings its own recording — don't race it.
-    void lastSong().then((f) => { if (f && !cancelled && !handedOff.current) void loadFile(f, true); });
+    if (!mayRestore()) {
+      setLog("The last song was too much for this device to bring back by itself. Load it again above, or a shorter part of it.");
+      return;
+    }
+    void lastSong().then(async (f) => {
+      if (!f || cancelled || handedOff.current) return;
+      noteRestore(true);
+      await loadFile(f, true).finally(() => noteRestore(false));
+    });
     return () => { cancelled = true; };
   }, [loadFile]);
 
@@ -457,8 +465,9 @@ export default function Studio() {
           `Instant vocal removal works on the whole song. (stopped while ${phase})`
       );
     }
-    window.addEventListener("pagehide", clearSplitNote);
-    return () => window.removeEventListener("pagehide", clearSplitNote);
+    const leave = () => { clearSplitNote(); noteRestore(false); };
+    window.addEventListener("pagehide", leave);
+    return () => window.removeEventListener("pagehide", leave);
   }, []);
 
   // A phone that locks its screen halfway stops the work.

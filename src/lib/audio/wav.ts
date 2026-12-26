@@ -66,5 +66,6 @@ async function deliverBlob(blob: Blob, filename: string) {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  // An iPhone asks "do you want to download?" first, and the file has to still be there for the answer.
+  setTimeout(() => URL.revokeObjectURL(url), 120_000);
 }

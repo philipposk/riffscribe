@@ -97,6 +97,14 @@ input[type="text"] {
   padding: 0.35rem 0.55rem;
   font-size: 0.875rem;
 }
+/* An iPhone zooms the whole page in on any field with smaller text than this, and leaves it zoomed. */
+@media (pointer: coarse) {
+  select,
+  textarea,
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]) {
+    font-size: 1rem !important;
+  }
+}
 
 .step-badge {
   display: inline-grid;

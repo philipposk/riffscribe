@@ -146,13 +146,17 @@ check("an iPhone and an iPad are recognised, a Mac is not",
   isAppleTouch({ userAgent: "Macintosh", platform: "MacIntel", maxTouchPoints: 5 }) &&
   !isAppleTouch({ userAgent: "Macintosh", platform: "MacIntel", maxTouchPoints: 0 }) && !isAppleTouch(undefined ?? { userAgent: "" }));
 
-const { noteSplit, takeSplitNote, clearSplitNote } = await import("../src/lib/store/splitNote.ts");
+const { noteSplit, takeSplitNote, clearSplitNote, mayRestore } = await import("../src/lib/store/splitNote.ts");
 const kv = new Map();
 globalThis.localStorage = { getItem: (k) => kv.get(k) ?? null, setItem: (k, v) => kv.set(k, v), removeItem: (k) => kv.delete(k) };
 noteSplit("separating");
 check("a split cut short is told once", takeSplitNote() === "separating" && takeSplitNote() === null);
 noteSplit("separating"); clearSplitNote();
 check("a finished split leaves no note", takeSplitNote() === null);
+kv.set("riffscribe-restore-running", "1");
+check("a song that closed the page is not reopened by itself", !mayRestore() && !mayRestore());
+const next = await import("../src/lib/store/splitNote.ts?next-visit");
+check("the visit after that may reopen it", next.mayRestore());
 
 if (failed) {
   console.log(`\n${failed} check(s) failed`);
