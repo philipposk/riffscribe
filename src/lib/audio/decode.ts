@@ -1,6 +1,7 @@
 /** File → AudioBuffer → the exact rate/channel layout each model expects. */
 
 import { ProtectedFileError, isProtectedAudio } from "./protected";
+import { describeSong, soundsOf } from "./videoSound";
 
 let sharedCtx: AudioContext | null = null;
 export function audioContext() {
@@ -13,6 +14,25 @@ export async function fileToAudioBuffer(file: File | Blob): Promise<AudioBuffer>
   // Checked first: the decoder takes the bytes away, and its own error would not say why.
   if (isProtectedAudio(bytes)) throw new ProtectedFileError();
   return audioContext().decodeAudioData(bytes);
+}
+
+/**
+ * Open what the person picked: a sound file, or a video for its sound. Gives back the file the
+ * sound came from too, which is the song from here on.
+ */
+export async function openSong(picked: File): Promise<{ file: File; buffer: AudioBuffer }> {
+  let failure: unknown;
+  for (const file of await soundsOf(picked)) {
+    try {
+      return { file, buffer: await fileToAudioBuffer(file) };
+    } catch (e) {
+      if (e instanceof ProtectedFileError) throw e;
+      failure ??= e;
+    }
+  }
+  const why = failure instanceof Error ? failure.message : String(failure);
+  // The browser only ever says "decoding failed"; what the file is made of says why.
+  throw new Error(`${why}; ${await describeSong(picked).catch(() => "unreadable file")}`);
 }
 
 /** Resample + force stereo. Uses the browser's own resampler, which is good. */
