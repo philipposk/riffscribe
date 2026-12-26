@@ -88,7 +88,7 @@ function refinePeriod(x: Float32Array, lag: number): number {
       const v = selfSimilarity(x, l);
       if (v > top) { top = v; at = l; }
     }
-    if (top < STILL_IN_STEP * base) break;
+    if (base <= 0 || top < STILL_IN_STEP * base) break; // silence repeats at every lag
     // the peak sits between frames: read it off a parabola through its neighbours
     const before = selfSimilarity(x, at - 1), after = selfSimilarity(x, at + 1);
     const bend = before - 2 * top + after;

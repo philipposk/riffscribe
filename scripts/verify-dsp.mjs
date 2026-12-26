@@ -220,6 +220,9 @@ for (const n of [SR * 0.7 | 0, 5000, 4096]) {
     check(`tempo ${bpm} puts beat one on a beat`, Math.abs(off) < 0.12, `${off.toFixed(2)} beats off`);
   }
 
+  const silent = estimateTempo(new Float32Array(SR * 20), SR);
+  check("silence is not refined into a different tempo", silent.confidence === 0 && Math.abs(silent.bpm - 215.33) < 0.01, `${silent.bpm} BPM`);
+
   // a player who speeds up steadily: the answer must stay between the slowest and fastest beat
   const times = [];
   for (let t = 0.3, beat = 0.52; t < seconds - 0.1; t += beat, beat *= 0.9985) times.push(t);
