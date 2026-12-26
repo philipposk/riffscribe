@@ -1,0 +1,108 @@
+#!/usr/bin/env node
+/**
+ * Checks that a single line written from a whole band is the lead instrument's (lead.ts), and that
+ * solo recordings, vocal stems and bass parts are left to the plain clean-up.
+ * Run with: node --experimental-strip-types scripts/verify-lead.mjs
+ */
+import assert from "node:assert/strict";
+import { registerTsLoader } from "./eval-cello/lib/ts-loader.mjs";
+
+registerTsLoader();
+const { pickLead, singleLine } = await import("../src/lib/transcribe/lead.ts");
+const { cleanMonoLine } = await import("../src/lib/transcribe/monoline.ts");
+
+const SR = 22050;
+const note = (startTimeSeconds, durationSeconds, pitchMidi, amplitude) => ({ startTimeSeconds, durationSeconds, pitchMidi, amplitude });
+const pitches = (line) => line.map((n) => n.pitchMidi);
+const check = (name, fn) => { fn(); console.log(`ok  ${name}`); };
+
+// A held melody, one note a second, over chords and a bass that start twice as often.
+const TUNE = [74, 77, 76, 72, 74, 69, 71, 72];
+const melody = TUNE.map((p, i) => note(i, 0.95, p, 0.6));
+const band = [];
+for (let i = 0; i < TUNE.length * 2; i++) {
+  band.push(note(i / 2 + 0.01, 0.45, 38 + (i % 3) * 5, 0.35));
+  for (const p of [57, 60, 64]) band.push(note(i / 2 + 0.02, 0.4, p, 0.35));
+}
+const mix = [...band, ...melody];
+
+/** The notes as sound: `gain(note)` loud, with six harmonics. */
+function play(notes, seconds, gain) {
+  const out = new Float32Array(Math.round(seconds * SR));
+  for (const n of notes) {
+    const f = 440 * 2 ** ((n.pitchMidi - 69) / 12);
+    const start = Math.round(n.startTimeSeconds * SR), length = Math.round(n.durationSeconds * SR);
+    for (let k = 0; k < length && start + k < out.length; k++) {
+      const edge = Math.min(1, k / 200, (length - k) / 200);
+      for (let h = 1; h <= 6; h++) out[start + k] += (gain(n) * edge * Math.sin((2 * Math.PI * f * h * k) / SR)) / h;
+    }
+  }
+  return { samples: out, sampleRate: SR };
+}
+const audio = play(mix, 9, (n) => (melody.includes(n) ? 0.2 : 0.05));
+
+check("the held melody comes out whole, with and without the recording", () => {
+  for (const a of [null, audio]) {
+    const line = pickLead(mix, a);
+    assert.deepEqual(pitches(line), TUNE);
+    assert.ok(line.every((n) => n.durationSeconds > 0.9), "a chord under a held note does not cut it off");
+  }
+});
+
+check("notes never sound over each other, and the input is not touched", () => {
+  const before = JSON.stringify(mix);
+  const line = pickLead(mix, audio);
+  for (let i = 1; i < line.length; i++) {
+    assert.ok(line[i - 1].startTimeSeconds + line[i - 1].durationSeconds <= line[i].startTimeSeconds + 1e-9);
+  }
+  assert.equal(JSON.stringify(mix), before);
+  assert.deepEqual(pickLead(mix, audio), line);
+});
+
+check("the recording decides when the model is equally sure of everything", () => {
+  // the lead is under the pad, and only its sound says that it is the lead
+  const low = [60, 62, 64, 62, 60, 59, 60, 62].map((p, i) => note(i, 0.9, p, 0.5));
+  const pad = [0, 2, 4, 6].flatMap((t) => [67, 71].map((p) => note(t + 0.1, 1.8, p, 0.5)));
+  const heard = play([...low, ...pad], 9, (n) => (low.includes(n) ? 0.3 : 0.01));
+  assert.deepEqual(pitches(pickLead([...low, ...pad], heard)), pitches(low));
+});
+
+check("a quiet verse keeps its line beside a loud chorus", () => {
+  const quiet = mix.map((n) => ({ ...n, amplitude: n.amplitude * 0.45 }));
+  const loud = mix.map((n) => ({ ...n, startTimeSeconds: n.startTimeSeconds + 14 }));
+  assert.deepEqual(pitches(pickLead([...quiet, ...loud])), [...TUNE, ...TUNE]);
+});
+
+check("one instrument recorded alone goes through whole, soft notes too", () => {
+  const solo = melody.map((n, i) => ({ ...n, amplitude: i === 3 ? 0.1 : 0.7 }));
+  assert.deepEqual(pickLead(solo), solo);
+});
+
+check("the studio picks the lead from the mix and the everything-else stem", () => {
+  for (const source of ["mix", "other"]) {
+    for (const instrument of ["trumpet", "guitar", "piano", "cello"]) {
+      assert.deepEqual(pitches(singleLine(mix, { source, instrument, audio })), TUNE, `${source} ${instrument}`);
+    }
+  }
+});
+
+check("vocal and bass stems and bass parts only get the plain clean-up", () => {
+  const plain = cleanMonoLine(mix);
+  for (const from of [
+    { source: "vocals", instrument: "cello" },
+    { source: "bass", instrument: "guitar" },
+    { source: "mix", instrument: "bass" },
+    { source: "mix", instrument: "bass-5" },
+    { source: "mix", instrument: "double-bass" },
+  ]) assert.deepEqual(singleLine(mix, { ...from, audio }), plain, JSON.stringify(from));
+});
+
+check("nothing in, nothing out; silence and broken notes do no harm", () => {
+  assert.deepEqual(pickLead([]), []);
+  assert.deepEqual(pickLead([note(NaN, 1, 60, 0.5), note(0, 0, 60, 0.5)]), []);
+  const silent = pickLead(mix, { samples: new Float32Array(SR * 9), sampleRate: SR });
+  assert.ok(silent.length > 0 && silent.every((n) => Number.isFinite(n.durationSeconds)));
+  assert.ok(pickLead(mix, { samples: new Float32Array(0), sampleRate: SR }).length > 0);
+});
+
+console.log("lead: all checks passed");

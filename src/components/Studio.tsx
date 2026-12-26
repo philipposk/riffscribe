@@ -66,7 +66,7 @@ import {
   type TranscribeFullOptions,
 } from "@/lib/transcribe/basicPitch";
 import { trackContour } from "@/lib/transcribe/contour";
-import { cleanMonoLine } from "@/lib/transcribe/monoline";
+import { singleLine } from "@/lib/transcribe/lead";
 import { placeInRegister } from "@/lib/transcribe/register";
 import { slotTimeline, type Sheet } from "@/lib/transcribe/quantize";
 import { barsToLoop, barsToRange, chartInWindow, markTake, summarise, takeSpan, type TakeReport } from "@/lib/transcribe/compare";
@@ -1286,7 +1286,7 @@ export default function Studio() {
    * New parts are one note at a time when the "single melody line" box is ticked (or `monophonic`
    * says so). Picking an instrument that holds its notes ticks it (instrumentPatch), and it can
    * still be unticked for double stops or chords.
-   * A single line is cleaned up (cleanMonoLine), the singer's pitch curve is tracked through it
+   * A single line is picked out and cleaned up (singleLine), the singer's pitch curve is tracked through it
    * when there are model peaks, its loudness is read from the audio, and the whole line is moved
    * by octaves onto the instrument (placeInRegister). Resolves with the new part, or null.
    */
@@ -1358,13 +1358,16 @@ export default function Studio() {
       if (mono) {
         // One note at a time, held notes held, each note's pitch read from its own bends.
         // That beats re-reading it from the tracked curve on real singing (docs/eval-cello.md).
-        // A voice (or an instrument that holds its notes) keeps the stronger note; a plucked or
-        // struck part made single-line keeps its top note, the melody over the chord.
-        notes = cleanMonoLine(found, voice || melodic(instrumentId) ? {} : { strategy: "highest" });
+        // Out of a whole band that line is the lead instrument's (lead.ts).
+        const down = toMono(channels.left, channels.right);
+        notes = singleLine(found, {
+          source: sourceName,
+          instrument: instrumentId,
+          audio: { samples: down, sampleRate: DEMUCS_SAMPLE_RATE },
+        });
         const duration = channels.left.length / DEMUCS_SAMPLE_RATE;
         contour = peaks && notes.length ? trackContour(peaks, notes, duration) : null;
         if (contour) {
-          const down = toMono(channels.left, channels.right);
           const level = loudnessCurve(down, DEMUCS_SAMPLE_RATE, contour.fps);
           contour.level = level.slice(0, contour.midi.length);
           targetRms = voicedRms(down, contour, DEMUCS_SAMPLE_RATE);
@@ -1442,10 +1445,7 @@ export default function Studio() {
     const part = parts.find((p) => p.id === id);
     if (!part || part.monophonic) return;
     rememberForUndo();
-    const notes = cleanMonoLine(
-      part.notes,
-      part.source === "vocals" || melodic(part.instrument) ? {} : { strategy: "highest" },
-    );
+    const notes = singleLine(part.notes, { source: part.source, instrument: part.instrument });
     setParts((list) => list.map((p) => (p.id === id ? { ...p, notes, monophonic: true } : p)));
     setLog(`${INSTRUMENTS[part.instrument].label} now plays one note at a time (${notes.length} notes). Undo puts the chords back.`);
   }
