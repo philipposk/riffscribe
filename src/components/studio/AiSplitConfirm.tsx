@@ -1,4 +1,5 @@
 "use client";
+import { isAppleTouch } from "@/lib/device";
 import { useModal } from "./HelpOverlay";
 
 export type AiSplitChoice = "split" | "trim" | "cancel";
@@ -38,8 +39,17 @@ export default function AiSplitConfirm({ open, durationSeconds, hasLoop, onChoic
           works offline.
         </p>
         <p>
-          On this device it should take about {minutes} {minutes === 1 ? "minute" : "minutes"} for this song
-          <span className="text-[var(--color-faint)]"> (rough estimate)</span>.
+          {isAppleTouch() ? (
+            <>
+              On an iPhone or iPad this is slow, and a long song can need more memory than the device has. Keep this
+              page open: finished parts are saved as it goes.
+            </>
+          ) : (
+            <>
+              On this device it should take about {minutes} {minutes === 1 ? "minute" : "minutes"} for this song
+              <span className="text-[var(--color-faint)]"> (rough estimate)</span>.
+            </>
+          )}
           {hasLoop
             ? " Trimming to your loop first makes it much quicker."
             : " Set a loop on the waveform first if you only need part of the song: trimmed songs split much quicker."}

@@ -27,6 +27,7 @@ const fakeStems = (l, r) => Object.fromEntries(NAMES.map((n, k) => [n, {
 }]));
 
 const blocksRun = [];
+let terminated = 0;
 globalThis.Worker = class {
   postMessage(msg) {
     const stems = fakeStems(msg.left, msg.right);
@@ -37,7 +38,7 @@ globalThis.Worker = class {
       this.onmessage?.({ data: { type: "done", stems } });
     }, 0);
   }
-  terminate() {}
+  terminate() { this.closed = true; terminated++; }
 };
 
 // ~3.3 blocks of demucs-web windows
@@ -110,6 +111,48 @@ check("the saved block was reused, not run again", blocksRun.length === plan.len
 check("saved blocks are cleared once the split is done", saved.size === 0);
 const overshoot = progress.some((v, i) => v > 1 || (i > 0 && v < progress[i - 1]));
 check("progress never overshoots or runs backwards", !overshoot, progress.map((v) => v.toFixed(2)).join(" "));
+
+// The phone way: every block run and saved first, joined only after the model is gone.
+const worstOf = (a, b) => Math.max(...NAMES.flatMap((n) => ["left", "right"].map((side) => {
+  let w = a[n][side].length === b[n][side].length ? 0 : Infinity;
+  for (let i = 0; i < b[n][side].length; i++) w = Math.max(w, Math.abs(a[n][side][i] - b[n][side][i]));
+  return w;
+})));
+saved.clear();
+terminated = 0;
+let readsWhileRunning = 0;
+const phoneStore = { ...store, get: async (k, b) => { if (!terminated) readsWhileRunning++; return store.get(k, b); } };
+const phone = await separateResumable("song:1", left, right, phoneStore, () => {}, true).promise;
+check("on a phone the result is the same", worstOf(phone, want) === 0);
+check("on a phone nothing is joined while the model is loaded", readsWhileRunning === 0);
+const noStore = { done: async () => new Set(), get: async () => null, put: async () => {}, clear: async () => {} };
+const kept = await separateResumable("song:1", left, right, noStore, () => {}, true).promise;
+check("a phone that cannot save parts still finishes", worstOf(kept, want) === 0);
+
+const { capWasmMemory } = await import("../src/lib/workers/wasmMemory.ts");
+const RealMemory = WebAssembly.Memory;
+const asked = [];
+WebAssembly.Memory = class { constructor(d) { asked.push(d.maximum); if (d.maximum > 16384) throw new RangeError("Out of memory"); } };
+capWasmMemory();
+new WebAssembly.Memory({ initial: 256, maximum: 65536, shared: true });
+check("a phone that refuses a large memory gets a smaller one", asked.join() === "32768,24576,16384", asked.join());
+WebAssembly.Memory = RealMemory;
+capWasmMemory();
+check("the capped memory is a real one", new WebAssembly.Memory({ initial: 1, maximum: 65536, shared: true }) instanceof RealMemory);
+
+const { isAppleTouch } = await import("../src/lib/device.ts");
+check("an iPhone and an iPad are recognised, a Mac is not",
+  isAppleTouch({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_6 like Mac OS X)" }) &&
+  isAppleTouch({ userAgent: "Macintosh", platform: "MacIntel", maxTouchPoints: 5 }) &&
+  !isAppleTouch({ userAgent: "Macintosh", platform: "MacIntel", maxTouchPoints: 0 }) && !isAppleTouch(undefined ?? { userAgent: "" }));
+
+const { noteSplit, takeSplitNote, clearSplitNote } = await import("../src/lib/store/splitNote.ts");
+const kv = new Map();
+globalThis.localStorage = { getItem: (k) => kv.get(k) ?? null, setItem: (k, v) => kv.set(k, v), removeItem: (k) => kv.delete(k) };
+noteSplit("separating");
+check("a split cut short is told once", takeSplitNote() === "separating" && takeSplitNote() === null);
+noteSplit("separating"); clearSplitNote();
+check("a finished split leaves no note", takeSplitNote() === null);
 
 if (failed) {
   console.log(`\n${failed} check(s) failed`);

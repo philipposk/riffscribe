@@ -64,9 +64,13 @@ export function separateResumable(
   left: Float32Array,
   right: Float32Array,
   store: BlockStore,
-  onProgress: (p: SeparateProgress & { resumedFrom?: number }) => void
+  onProgress: (p: SeparateProgress & { resumedFrom?: number }) => void,
+  /** For a phone: the lighter worker, and nothing joined together until the model is out of memory. */
+  lite = false
 ): { promise: Promise<StemSet>; cancel: () => void } {
-  const worker = new Worker(new URL("../workers/stems.worker.ts", import.meta.url), { type: "module" });
+  const worker = lite
+    ? new Worker(new URL("../workers/stemsLite.worker.ts", import.meta.url), { type: "module" })
+    : new Worker(new URL("../workers/stems.worker.ts", import.meta.url), { type: "module" });
   let cancelled = false;
   // Terminating the worker fires nothing, so cancel rejects the running block itself.
   let abort: ((e: Error) => void) | null = null;
@@ -134,10 +138,28 @@ export function separateResumable(
         }
       };
 
+      // Blocks that could not be saved have to be held on to.
+      const held = new Map<number, StemSet>();
+      if (lite) {
+        for (let b = 0; b < plan.length; b++) {
+          if (cancelled) throw new Error(SPLIT_PAUSED);
+          if (have.has(b)) continue;
+          const { start, end } = plan[b];
+          const res = await runBlock(left.slice(start, end), right.slice(start, end), b);
+          await store.put(key, b, res, DEMUCS_SAMPLE_RATE);
+          if ((await store.done(key)).has(b)) have.add(b);
+          else held.set(b, res);
+        }
+        worker.terminate();
+      }
+
       for (let b = 0; b < plan.length; b++) {
         if (cancelled) throw new Error(SPLIT_PAUSED);
         const { start, end } = plan[b];
-        let res = have.has(b) ? ((await store.get(key, b, DEMUCS_SAMPLE_RATE)) as StemSet | null) : null;
+        let res = held.get(b) ?? null;
+        held.delete(b);
+        if (!res && have.has(b)) res = (await store.get(key, b, DEMUCS_SAMPLE_RATE)) as StemSet | null;
+        if (!res && lite) throw new Error("a finished part could not be read back");
         if (!res) {
           res = await runBlock(left.slice(start, end), right.slice(start, end), b);
           await store.put(key, b, res, DEMUCS_SAMPLE_RATE);
