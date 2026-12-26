@@ -40,6 +40,7 @@ import { humanError } from "./studio/errors";
 import { loopFromStart, loopToEnd, stepRate, useShortcuts } from "./studio/useShortcuts";
 
 import { fileToAudioBuffer, peaks as peaksOf, toMono, toStereo } from "@/lib/audio/decode";
+import { soundOf } from "@/lib/audio/videoSound";
 import {
   estimateKey, estimateTempo, chromaFromNotes, PITCH_NAMES,
 } from "@/lib/audio/analyze";
@@ -268,7 +269,7 @@ export default function Studio() {
   /* ------------------------------------------------------------------ load */
 
   /** `restoring`: bringing back the last song on return — keep whatever chart is open. */
-  const loadFile = useCallback(async (f: File, restoring = false) => {
+  const loadFile = useCallback(async (picked: File, restoring = false) => {
     // A later load wins: every step below stops once another song has started loading.
     const my = ++loadSeq.current;
     const stale = () => my !== loadSeq.current;
@@ -276,8 +277,10 @@ export default function Studio() {
     cancelSplitRef.current?.();
     cancelSplitRef.current = null;
     setError(null);
-    setBusy({ label: `Decoding ${f.name}…` });
+    setBusy({ label: `Decoding ${picked.name}…` });
     try {
+      // A screen recording: from here on, the song is just its sound.
+      const f = await soundOf(picked);
       const buf = await fileToAudioBuffer(f);
       const stereo = await toStereo(buf, DEMUCS_SAMPLE_RATE);
       if (stale()) return;
