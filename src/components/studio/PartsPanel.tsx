@@ -94,7 +94,7 @@ export default function PartsPanel({
         <label className="text-sm">
           <span className="mb-1 block text-white/60">Tempo (BPM)</span>
           <input
-            type="number" min={30} max={300} step={0.1} className="w-full" value={settings.bpm}
+            type="number" min={30} max={300} step={0.01} className="w-full" value={settings.bpm}
             onChange={(e) => patch({ bpm: Number(e.target.value) || 120 })}
           />
         </label>

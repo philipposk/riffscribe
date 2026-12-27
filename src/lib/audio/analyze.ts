@@ -58,6 +58,46 @@ export function onsetEnvelope(mono: Float32Array, sampleRate: number) {
   return { env, fps: sampleRate / FRAME_HOP };
 }
 
+/** Autocorrelation at one lag, per overlapping frame. */
+function selfSimilarity(x: Float32Array, lag: number) {
+  let acc = 0;
+  for (let i = 0; i + lag < x.length; i++) acc += x[i] * x[i + lag];
+  return acc / (x.length - lag);
+}
+
+/** A longer lag must keep this much of the one-beat similarity to be trusted. */
+const STILL_IN_STEP = 0.5;
+
+/**
+ * The beat period in fractional frames.
+ *
+ * One beat is only 30-90 frames long, so a whole number of frames is up to
+ * 1.5% out, and the bar lines slide beats away from the music over a song.
+ * The same error spread over 2, 4, 8 … beats is that much smaller, so follow
+ * the repeat outwards, doubling each time, for as long as the music stays in
+ * step. A player who drifts stops it early and keeps the coarser answer.
+ */
+function refinePeriod(x: Float32Array, lag: number): number {
+  const base = selfSimilarity(x, lag);
+  let period = lag;
+  for (let beats = 2; ; beats *= 2) {
+    const centre = Math.round(period * beats);
+    if (centre + 2 > x.length / 2) break;
+    let at = centre, top = -Infinity;
+    for (let l = centre - 2; l <= centre + 2; l++) {
+      const v = selfSimilarity(x, l);
+      if (v > top) { top = v; at = l; }
+    }
+    if (base <= 0 || top < STILL_IN_STEP * base) break; // silence repeats at every lag
+    // the peak sits between frames: read it off a parabola through its neighbours
+    const before = selfSimilarity(x, at - 1), after = selfSimilarity(x, at + 1);
+    const bend = before - 2 * top + after;
+    const between = bend < 0 ? Math.max(-0.5, Math.min(0.5, (0.5 * (before - after)) / bend)) : 0;
+    period = (at + between) / beats;
+  }
+  return period;
+}
+
 export function estimateTempo(mono: Float32Array, sampleRate: number): TempoResult {
   const { env, fps } = onsetEnvelope(mono, sampleRate);
   if (env.length < 16) return { bpm: 120, offsetSeconds: 0, confidence: 0 };
@@ -72,23 +112,21 @@ export function estimateTempo(mono: Float32Array, sampleRate: number): TempoResu
   let best = { lag: minLag, score: -Infinity };
 
   for (let lag = minLag; lag <= maxLag && lag < x.length; lag++) {
-    let acc = 0;
-    for (let i = 0; i + lag < x.length; i++) acc += x[i] * x[i + lag];
-    acc /= x.length - lag;
     const bpm = (60 * fps) / lag;
     // humans hear tempo around 120 — bias against octave errors
     const bias = Math.exp(-0.5 * Math.pow(Math.log2(bpm / 120) / 0.9, 2));
-    const score = acc * bias;
+    const score = selfSimilarity(x, lag) * bias;
     if (score > best.score) best = { lag, score };
   }
 
-  const bpm = (60 * fps) / best.lag;
+  const period = refinePeriod(x, best.lag);
+  const bpm = (60 * fps) / period;
 
   // beat phase: slide a comb of impulses at the found period, keep the best fit
   let bestPhase = 0, bestPhaseScore = -Infinity;
-  for (let p = 0; p < best.lag; p++) {
+  for (let p = 0; p < period; p++) {
     let acc = 0;
-    for (let i = p; i < env.length; i += best.lag) acc += env[i];
+    for (let i = p; i < env.length; i += period) acc += env[Math.floor(i)];
     if (acc > bestPhaseScore) { bestPhaseScore = acc; bestPhase = p; }
   }
 
@@ -96,7 +134,8 @@ export function estimateTempo(mono: Float32Array, sampleRate: number): TempoResu
   const confidence = Math.max(0, Math.min(1, best.score / (rms * rms) / 3));
 
   return {
-    bpm: Math.round(bpm * 10) / 10,
+    // a tenth of a beat per minute is already most of a beat adrift after five minutes
+    bpm: Math.round(bpm * 100) / 100,
     offsetSeconds: bestPhase / fps,
     confidence,
   };
