@@ -46,6 +46,7 @@ import {
 } from "@/lib/audio/analyze";
 import { PracticeEngine, makeClickTrack, type EngineTrack } from "@/lib/audio/engine";
 import { countIn } from "@/lib/audio/countin";
+import { TabRecorder, isSilent, linkIn, nameFromLink } from "@/lib/audio/tabSound";
 import { MicRecorder, estimateLatency, foldLoopTake, placeTake, stretchOffline } from "@/lib/audio/recorder";
 import {
   DEMUCS_SAMPLE_RATE, SPLIT_PAUSED, partialKey, separateInstantAsync, separateResumable, type StemSet,
@@ -165,6 +166,8 @@ export default function Studio() {
   const [playAlong, setPlayAlong] = useState(true);
   const [linkUrl, setLinkUrl] = useState("");
   const [helperUp, setHelperUp] = useState<boolean | null>(null);
+  const [tabRecording, setTabRecording] = useState(false);
+  const tabRecorder = useRef<TabRecorder | null>(null);
   /** Content hash of the loaded file — the cache key for its stems and parts. */
   const [key, setKey] = useState<string | null>(null);
   /** A saved chart was opened but this device lacks its recording: the file to ask for. */
@@ -507,6 +510,47 @@ export default function Studio() {
       setBusy(null);
     }
   }, [loadFile]);
+
+  /** Stop recording the song's tab and open what it played. */
+  const finishTabRecording = useCallback(async (link: string) => {
+    const recorder = tabRecorder.current;
+    if (!recorder) return; // the button and "Stop sharing" can both get here
+    tabRecorder.current = null;
+    setTabRecording(false);
+    setBusy({ label: "Opening the recording…" });
+    try {
+      const recorded = await recorder.stop(nameFromLink(linkIn(link)));
+      const buffer = recorded?.size ? await fileToAudioBuffer(recorded) : null;
+      if (!recorded || !buffer || isSilent(Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c)))) {
+        throw new Error("That recording is silent. Check that the song's tab is not muted, press play in it, and record again.");
+      }
+      await loadFile(recorded);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(null);
+    }
+  }, [loadFile]);
+
+  /** Record a song while it plays in another tab: the way in from a link that needs nothing installed. */
+  const recordTab = useCallback(async (link: string) => {
+    if (tabRecorder.current) return;
+    const recorder = new TabRecorder();
+    tabRecorder.current = recorder;
+    setError(null);
+    try {
+      await recorder.start(() => void finishTabRecording(link));
+      if (tabRecorder.current !== recorder) return recorder.release(); // left the studio meanwhile
+      setTabRecording(true);
+      setBusy({ label: "Recording the song's tab. Play the song to the end, then come back and press Stop." });
+    } catch (e) {
+      if (tabRecorder.current === recorder) tabRecorder.current = null;
+      // Closing the browser's dialog is a change of mind, not a fault.
+      if (e instanceof Error && e.name === "NotAllowedError" && !/system/i.test(e.message)) return;
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }, [finishTabRecording]);
+
+  useEffect(() => () => { tabRecorder.current?.release(); tabRecorder.current = null; }, []);
 
   /** Is the link helper running on this machine? Without it the link box says what it needs. */
   const checkHelper = useCallback(async (waitMs: number) => {
@@ -1990,7 +2034,7 @@ export default function Studio() {
         <StatusBanners {...{ error, setError, busy, cancelSplitRef, cancelJob }} />
 
         {/* 1 — load */}
-        <LoadPanel {...{ busy, loadFile, file, wantedSong, audio, helperUp, recheckHelper: () => checkHelper(30_000), linkUrl, setLinkUrl, loadFromLink, loadDemo, log, backLink: backLink && file?.name === backLink.fileName ? backLink.href : null }} />
+        <LoadPanel {...{ busy, loadFile, file, wantedSong, audio, helperUp, recheckHelper: () => checkHelper(30_000), linkUrl, setLinkUrl, loadFromLink, recordTab, tabRecording, stopTab: () => finishTabRecording(linkUrl), loadDemo, log, backLink: backLink && file?.name === backLink.fileName ? backLink.href : null }} />
 
         {audio && (
           <Recipes
