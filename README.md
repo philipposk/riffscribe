@@ -185,14 +185,20 @@ can read it. The studio recognises these from the container and says so
 
 ## Loading from a link
 
-There is an optional helper that fetches audio from a URL:
+Paste a link and the studio opens the song in its own tab. In Chrome or Edge on
+a computer, **Record its sound** then records that tab while it plays
+(`src/lib/audio/tabSound.ts`): the person picks the tab in the browser's own
+dialog, it takes as long as the song, and nothing is uploaded. Safari and Firefox
+cannot share a tab's sound, and no phone browser can, so on a phone the steps
+lead to the phone's screen recording, which the studio opens.
+
+There is also an optional helper for your own computer that fetches audio from a URL:
 
 ```bash
 npm run fetch-server     # needs: brew install yt-dlp ffmpeg
 ```
 
-While it is running, the studio shows a "paste a link" box; otherwise it says
-that links need the helper and offers to look for it again.
+While it is running, the link box has a **Fetch** button instead.
 
 A web page cannot pull audio off YouTube by itself — it is cross-origin and the
 media URLs are signed — so the fetching has to happen outside the browser. The

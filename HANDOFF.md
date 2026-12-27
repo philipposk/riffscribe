@@ -6,6 +6,9 @@ adds the November 2026 review fixes, the voice-to-cello work, the launch-readine
 billing hardening, admin, CI) and the UX pass. Read "Not verified" before trusting any of it in
 production.
 
+**Newer work, measurements and the current goal (any instrument out of any song) are in
+[`docs/findings-2026-12.md`](docs/findings-2026-12.md).** Where the two differ, that page wins.
+
 - Repo: https://github.com/philipposk/riffscribe
 - Vercel project: `riffscribe` (scope `filippos-projects-06f05211`)
 - Card on https://www.6x7.gr (Creator tools, ♪ glyph) — lives in
@@ -53,10 +56,10 @@ src/lib/billing/     the Stripe webhook's pure logic
 src/lib/workers/     stems, karaoke, transcribe, guide
 supabase/            schema.sql, accounts.sql, assistant_chats.sql, migrations/, README.md
 mobile/              the Capacitor phone shell
-docs/                architecture, voice-to-cello, eval-cello, billing-go-live,
-                     admin-and-llm
-scripts/             verify-*.mjs (23 of them; `npm test`), eval-cello/ (the harness),
-                     copy-assets, make-demo, secret-scan
+docs/                architecture, voice-to-cello, eval-cello, lead-line, billing-go-live,
+                     admin-and-llm, findings-2026-12 (what was learned in December)
+scripts/             verify-*.mjs (`npm test`), eval-cello/ (the harness), eval-lead/
+                     (grade a written part), copy-assets, make-demo, secret-scan
 local/               fetch-server.mjs — optional link fetcher, runs on your Mac
 .github/workflows/   ci.yml (the `Tests` check), health.yml (live-site check)
 ```
@@ -285,9 +288,12 @@ you that a screen works, that something is audible, or that a live service accep
 - **A quartet cannot be extracted from a recording.** Stem separation gives vocals / drums / bass /
   everything-else, and that last stem is every harmony instrument at once. "Split into voices"
   *arranges* one line across players. The UI says so; keep it saying so.
-- **Link loading currently needs a helper outside the browser.** The page cannot fetch YouTube audio
-  itself (cross-origin, signed media URLs). `local/fetch-server.mjs` runs it on the user's machine and
-  the link box is hidden unless a health check finds it. A server-side version is viable: YouTube
+- **A link is recorded, not downloaded.** The page cannot fetch YouTube audio itself (cross-origin,
+  signed media URLs), so on desktop Chrome and Edge the studio records the song's tab while it plays
+  (`src/lib/audio/tabSound.ts`), and on phones it points to the screen recording. When
+  `local/fetch-server.mjs` runs on the user's machine and a health check finds it, the link box
+  fetches through that instead. There is no server-side version (December 2026): YouTube's terms
+  forbid downloading and automated access, a real risk for a public app. Technically: YouTube
   blocks datacentre ranges, but Tor gets through — measured 2026-09-04, 10/10 exits resolved formats
   and a full download ran at ~600 KiB/s (yt-dlp 2026.08.19; needs `deno` for the JS challenge). Treat
   that as revocable, not permanent. Downloading from YouTube is against their terms whoever does it.

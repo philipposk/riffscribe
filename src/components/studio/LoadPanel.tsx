@@ -1,8 +1,13 @@
-import { Link as LinkIcon, Music, Upload } from "lucide-react";
+import { useSyncExternalStore } from "react";
+import { Circle, ExternalLink, Link as LinkIcon, Music, Square, Upload } from "lucide-react";
+
+import { linkIn, tabRecordingSupport, type TabRecording } from "@/lib/audio/tabSound";
 
 import type { Busy, Channels, Setter } from "./constants";
 
-/** Step 1: drop a file, try the demo song, or fetch one through the local helper. */
+const noChange = () => () => {};
+
+/** Step 1: drop a file, try the demo song, or bring one in from a link. */
 export interface LoadPanelProps {
   busy: Busy;
   loadFile: (f: File, restoring?: boolean) => Promise<void>;
@@ -15,6 +20,10 @@ export interface LoadPanelProps {
   linkUrl: string;
   setLinkUrl: Setter<string>;
   loadFromLink: (link: string) => Promise<void>;
+  /** Record the song while it plays in another tab. */
+  recordTab: (link: string) => Promise<void>;
+  tabRecording: boolean;
+  stopTab: () => Promise<void>;
   /** Load the bundled demo song. */
   loadDemo: () => Promise<void>;
   log: string;
@@ -23,8 +32,11 @@ export interface LoadPanelProps {
 }
 
 export default function LoadPanel({
-  busy, loadFile, file, wantedSong, audio, helperUp, recheckHelper, linkUrl, setLinkUrl, loadFromLink, loadDemo, log, backLink,
+  busy, loadFile, file, wantedSong, audio, helperUp, recheckHelper, linkUrl, setLinkUrl, loadFromLink, recordTab, tabRecording, stopTab, loadDemo, log, backLink,
 }: LoadPanelProps) {
+  // The server cannot know the browser, so the link box waits for the page to be live.
+  const canRecord = useSyncExternalStore<TabRecording | null>(noChange, () => tabRecordingSupport(navigator), () => null);
+  const link = linkIn(linkUrl);
   return (
     <section className="panel no-print mb-5 p-5">
       <h2 className="mb-3 flex items-center gap-2 text-lg font-medium">
@@ -70,37 +82,80 @@ export default function LoadPanel({
           isn&rsquo;t on this device, and it never leaves the one it was made on.
         </p>
       )}
-      {helperUp && (
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <input
-            type="text"
-            className="min-w-0 flex-1"
-            aria-label="Link to a song"
-            placeholder="…or paste a link (YouTube, SoundCloud, a direct mp3)"
-            value={linkUrl}
-            onChange={(e) => setLinkUrl(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && linkUrl.trim()) void loadFromLink(linkUrl.trim()); }}
-          />
-          <button
-            className="btn"
-            disabled={!linkUrl.trim() || !!busy}
-            onClick={() => void loadFromLink(linkUrl.trim())}
-          >
-            <LinkIcon size={15} /> Fetch
-          </button>
+      {canRecord && (
+        <div className="mt-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              inputMode="url"
+              className="min-w-0 flex-1"
+              aria-label="Link to a song"
+              placeholder="…or paste a link (YouTube, SoundCloud…)"
+              value={linkUrl}
+              disabled={tabRecording}
+              onChange={(e) => setLinkUrl(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && helperUp && link && !busy) void loadFromLink(link.href); }}
+            />
+            {helperUp ? (
+              <button className="btn" disabled={!link || !!busy} onClick={() => link && void loadFromLink(link.href)}>
+                <LinkIcon size={15} aria-hidden /> Fetch
+              </button>
+            ) : (
+              <>
+                {link && (
+                  <a className="btn" href={link.href} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink size={15} aria-hidden /> Open the song
+                  </a>
+                )}
+                {canRecord === "yes" && (tabRecording ? (
+                  <button type="button" className="btn" onClick={() => void stopTab()}>
+                    <Square size={15} aria-hidden /> Stop and use it
+                  </button>
+                ) : (
+                  <button type="button" className="btn" disabled={!link || !!busy} onClick={() => void recordTab(linkUrl)}>
+                    <Circle size={15} aria-hidden /> Record its sound
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
+          {!helperUp && link && (
+            <ol className="mt-3 list-decimal space-y-1 pl-5 text-xs text-faint">
+              {canRecord === "yes" && (
+                <>
+                  <li>Press <b>Open the song</b>. Let any advert finish, then pause at the start.</li>
+                  <li>Come back here, press <b>Record its sound</b>, choose the song&rsquo;s tab and leave its audio switched on.</li>
+                  <li>Play the song to the end, then come back and press <b>Stop and use it</b>.</li>
+                </>
+              )}
+              {canRecord === "phone" && (
+                <>
+                  <li>Start your phone&rsquo;s screen recording, with the sound on.</li>
+                  <li>Press <b>Open the song</b> and play it to the end, then stop the recording.</li>
+                  <li>Come back here and pick that recording in the box above. Only its sound is used.</li>
+                </>
+              )}
+              {canRecord === "other-browser" && (
+                <li>This browser can&rsquo;t record a tab&rsquo;s sound. Open Riffscribe in Chrome or Edge on this computer and paste the link there.</li>
+              )}
+            </ol>
+          )}
+          {!helperUp && link && canRecord !== "other-browser" && (
+            <p className="mt-2 text-xs text-faint">
+              It records in real time and stays on this device. Only record music you have the right to use.
+            </p>
+          )}
+          {helperUp === false && canRecord !== "phone" && (
+            <button
+              type="button"
+              className="mt-2 text-xs text-faint underline underline-offset-2"
+              onClick={() => void recheckHelper()}
+              disabled={!!busy}
+            >
+              Running the Riffscribe link helper on this computer? Look for it again
+            </button>
+          )}
         </div>
-      )}
-      {helperUp === false && (
-        <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-faint">
-          <span>
-            Have a YouTube or SoundCloud link? A web page can&rsquo;t open those by itself: it needs the
-            Riffscribe link helper running on this computer. On a phone, record the screen while the song
-            plays, then pick that recording above.
-          </span>
-          <button type="button" className="btn py-1 text-xs" onClick={() => void recheckHelper()} disabled={!!busy}>
-            Check for the helper again
-          </button>
-        </p>
       )}
       {backLink && (
         <p className="mt-3 text-sm">
