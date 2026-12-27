@@ -1,6 +1,6 @@
 # Riffscribe: rules for the coding agent
 
-Riffscribe turns a song or a recording into a chart, a score and play-along practice tracks, in the browser, and can replace a singer with a cello. Next.js app, Supabase for accounts and saved charts, Stripe for billing, Claude (with OpenRouter as the fallback) for the assistant. Read `HANDOFF.md` first: it explains how the audio engine works and why. The map is `docs/architecture.md`; the voice-to-cello pipeline is `docs/voice-to-cello.md`; the evaluation harness is `docs/eval-cello.md`.
+Riffscribe turns a song or a recording into a chart, a score and play-along practice tracks, in the browser, and can replace a singer with a cello. Next.js app, Supabase for accounts and saved charts, Stripe for billing, Claude (with OpenRouter as the fallback) for the assistant. Read `HANDOFF.md` first: it explains how the audio engine works and why. The map is `docs/architecture.md`; the voice-to-cello pipeline is `docs/voice-to-cello.md`; the evaluation harness is `docs/eval-cello.md`. The current goal, the latest measurements and what is still open are in `docs/findings-2026-12.md`.
 
 ## Always
 
