@@ -86,15 +86,19 @@ class Worker:
     def split_links(self, source_url: str, target_url: str, instrument: str) -> dict:
         import requests
 
-        with requests.get(source_url, timeout=60, stream=True) as got:
-            got.raise_for_status()
+        # Signed links never redirect, and a redirect could send the song over plain http.
+        with requests.get(source_url, timeout=60, stream=True, allow_redirects=False) as got:
+            if got.status_code != 200:
+                raise ValueError("could not read the song")
             data = b""
             for block in got.iter_content(1 << 20):
                 data += block
                 if len(data) > MAX_BYTES:
                     raise ValueError("too big")
         done = self.split_bytes.local(data, instrument)
-        requests.put(target_url, data=done.pop("sound"), headers={"content-type": "audio/mpeg"}, timeout=60).raise_for_status()
+        put = requests.put(target_url, data=done.pop("sound"), headers={"content-type": "audio/mpeg"}, timeout=60, allow_redirects=False)
+        if not 200 <= put.status_code < 300:
+            raise ValueError("could not save the part")
         return done
 
 

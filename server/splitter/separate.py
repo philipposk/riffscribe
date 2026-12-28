@@ -52,8 +52,8 @@ class Splitter:
             audio = np.repeat(audio, 2, axis=1)
         mix = torch.from_numpy(np.ascontiguousarray(audio[:, :2].T, dtype=np.float32))
         length = mix.shape[-1]
-        self.model.mask_estimators = torch.nn.ModuleList([self.heads[i].to(self.device) for i in ids])
         try:
+            self.model.mask_estimators = torch.nn.ModuleList([self.heads[i].to(self.device) for i in ids])
             # Quiet half-windows at both ends, so that every moment of the song sits inside two windows.
             padded = torch.nn.functional.pad(mix, (STEP, STEP + CHUNK))
             window = torch.ones(CHUNK)

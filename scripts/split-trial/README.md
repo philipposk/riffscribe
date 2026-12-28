@@ -1,7 +1,7 @@
 # Does splitting out one instrument give better notes?
 
 A trial, not part of `npm test`. `gen.py` makes five 30-second bands from General MIDI samples (needs
-`fluidsynth`, `fluid-soundfont-gm`, and the Python packages `mido`, `numpy`, `soundfile`), each with a
+`fluidsynth`, `fluid-soundfont-gm`, `ffmpeg`, and the Python packages `mido`, `numpy`, `soundfile`), each with a
 known answer for one instrument. `grade.mjs` writes that instrument's notes with the app's own code
 and counts them. A note is right with the same pitch and a start within 0.12 s.
 
