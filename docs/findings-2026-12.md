@@ -13,7 +13,7 @@ repo.
 | Step | Today |
 |---|---|
 | Load any song | Unlocked audio files and phone screen recordings, yes. YouTube links only with the helper on a computer |
-| Separate any instrument | No. The AI split gives vocals, drums, bass and everything else. A trumpet, sax or guitar stays in "everything else" |
+| Separate any instrument | Not in the app yet. Its AI split gives vocals, drums, bass and everything else. A 53-instrument splitter has been tested and works, see below |
 | Write that part's notes | Yes. An instrument that leads the band can be followed without splitting; one underneath another cannot |
 | Write them for another instrument | Yes |
 | Lyrics | No |
@@ -83,24 +83,40 @@ A computer-made trumpet playing the full 305-note solo, before the lead picker e
 With the trumpet alone, 35 notes were written on the right beat before the tempo fix and 298 after.
 Ten more computer-made clips are in [lead-line.md](lead-line.md).
 
-Five computer-made bands, 30 seconds each, show when splitting would help. Cells are right notes / notes
-in the answer. The clips and their grader are in `scripts/split-trial/` on the branch
-[`cld/project-thread-34rtzt`](https://github.com/philipposk/riffscribe/tree/cld/project-thread-34rtzt/scripts/split-trial),
-not merged yet.
+## What splitting adds
 
-| Instrument wanted | From the whole band | Recorded alone |
+The splitter is MVSep Mega (see below). Cells are right notes / notes in the answer, + wrong extras.
+
+Five computer-made bands, 30 seconds each. The clips and their grader are in
+[`scripts/split-trial/`](../scripts/split-trial/README.md).
+
+| Instrument wanted | From the whole band | After splitting | Recorded alone |
+|---|---|---|---|
+| Trumpet in front of the band | 45/51 +0 | 44/51 +0 | 43/51 +1 |
+| Sax in front of the band | 32/56 +1 | 34/56 +1 | 33/56 +0 |
+| Cello under a violin | 7/54 +42 | 29/54 +3 | 46/54 +2 |
+| Sax under a trumpet | 10/48 +40 | 35/48 +0 | 38/48 +1 |
+| Clarinet under a flute | 32/56 +16 | 28/56 +0 | 43/56 +3 |
+
+The 70 seconds of "Summertime" from above, written for guitar in the real studio:
+
+| What the studio was given | Right | Wrong extras |
 |---|---|---|
-| Trumpet in front of the band | 45/51 | 43/51 |
-| Sax in front of the band | 31/56 | 34/56 |
-| Cello under a violin | 8/54 | 42/54 |
-| Sax under a trumpet | 7/48 | 39/48 |
-| Clarinet under a flute | 32/56 | 44/56 |
+| The recording, not split | 107 | 11 |
+| The splitter's "trumpet" part | 78 | 29 |
+| The splitter's "wind" part | 112 | 16 |
+| The splitter's "brass" part | 111 | 13 |
 
-**Splitting has most to give when the instrument you want is not the lead.**
+- **Splitting has most to give when the instrument you want is not the lead.** Then most of the wrong
+  notes go away. When it leads the band, not splitting is about as good.
+- **On a real record the splitter can put a name on the wrong part.** It dropped 41 of the 139 trumpet
+  notes from "trumpet", mostly soft ones. 40 of those were at nearly full strength in "wind". So the
+  studio should offer the family (wind, brass, strings) as well as the instrument. The family is no help
+  when two instruments of one family play together. This is one song; more real ones are needed.
 
 ## Which splitter
 
-Nothing has been chosen, no account has been opened and nothing has been paid for. Prices are the
+MVSep Mega on Modal is the likely choice. Nothing runs there yet and nothing has been paid for. Prices are the
 providers' listed ones, except where marked as an estimate.
 
 | Option | Separates | Price | Catch |
@@ -113,11 +129,30 @@ providers' listed ones, except where marked as an estimate.
 | [Music.ai](https://music.ai/pricing/) | Voice, wind as one group, strings, keys, guitars | $0.07 a minute | Cannot tell trumpet from sax |
 | [MVSEP's own site](https://mvsep.com/en/plans) | Separate models for trumpet, sax and more | About $0.20 for a 4-minute song | Its privacy policy says it does not suit organisations under EU privacy law |
 
-MVSep Mega looks best for the goal and cheapest to run, **but it has not been tried**. Still unchecked:
+MVSep Mega looks best for the goal and cheapest to run. The code for it is in
+[`server/splitter/`](../server/splitter/README.md), tested without a graphics card only: 30 seconds of
+sound took about 4 minutes on 4 processor cores. Another project measured 22 seconds for a 4-minute song
+[on an RTX 3070](https://github.com/Kyanitea/stem-change). Still unchecked: its speed and cost on Modal.
 
-- how good its separated parts are, on the five bands above or on a real song;
-- its real speed and cost on a server;
-- its licence. Several sites say MIT; the author's own statement has not been seen.
+Its licence is reported as MIT. According to
+[another project](https://github.com/amorican/mega53-coreml#license-and-training-data) the author adds
+that they don't own all the music it learned from, and that commercial use is at your own risk.
+
+A search on GitHub found no project that does the whole job and suits a paid app.
+[SteMidi Studio](https://github.com/DigitLib/SteMidi-Studio) is the closest, but it writes notes with
+[MuScriptor](https://github.com/muscriptor/muscriptor), whose weights are for non-commercial use.
+
+### Training it further
+
+Possible, with the author's own [training code](https://github.com/ZFTurbo/Music-Source-Separation-Training/blob/main/docs/LoRA.md),
+but not worth it yet: on the one real song the missing notes were already in another part.
+
+- **Gain and cost.** One [published run](https://huggingface.co/aaatmy/roformer-instrumental-ft) on a
+  similar model gained 0.4 dB from about 20 hours of L40S time. At Modal's prices that is about $40 a run.
+- **Recordings a paid app may use** (CC BY 4.0): [ChoraleBricks](https://transactions.ismir.net/articles/252/files/6874b63267084.pdf),
+  2 hours of real wind and brass played one at a time; [Slakh2100](http://www.slakh.com/) and
+  [SPDMX](https://arxiv.org/pdf/2611.09140v1), both computer-made.
+- **Not allowed for a paid app:** MUSDB18, MoisesDB and MedleyDB.
 
 Demucs on Replicate was the earlier recommendation, for getting the 4-part split onto iPhones. It was
 withdrawn when the goal became any instrument.
@@ -136,9 +171,10 @@ and the privacy page must change. The plan is to offer it to signed-in people on
 
 ## Next
 
-1. Try MVSep Mega on the five bands, then on a real song. Build on it only if the notes get better.
-2. Settle its licence, then choose a provider with the owner, who pays for it.
-3. Join it up in the studio: pick the part, separate it, write its notes, choose the instrument.
+1. Run the splitter on Modal and measure its speed and cost.
+2. Try more real songs, above all ones where the wanted instrument is not the lead.
+3. Join it up in the studio: pick the part or its family, separate it, write its notes, choose the
+   instrument.
 4. Lyrics, if wanted: speech-to-text on the player's own device, as an opt-in download of
    [about 120 to 590 MB](https://offlinetts.com/blog/browser-speech-recognition-whisper-comparison/).
    Test it on sung Greek first.

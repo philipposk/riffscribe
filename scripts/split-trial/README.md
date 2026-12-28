@@ -8,16 +8,7 @@ and counts them. A note is right with the same pitch and a start within 0.12 s.
     python3 scripts/split-trial/gen.py /tmp/trial
     node --experimental-strip-types scripts/split-trial/grade.mjs /tmp/trial <folder of separated parts>
 
-Separated parts go in `<folder>/<clip>/<instrument>.wav`. Results on 27 December 2026, before any
-splitter was tried (right / in the answer, + extra notes):
-
-| Clip, instrument wanted | From the whole band | Same instrument alone |
-|---|---|---|
-| Trumpet in front of piano, bass, drums | 45/51 +0 | 43/51 +1 |
-| Sax in front of organ, bass, drums | 31/56 +0 | 34/56 +1 |
-| Cello under a violin | 8/54 +46 | 42/54 +2 |
-| Sax under a trumpet | 7/48 +38 | 39/48 +1 |
-| Clarinet under a flute | 32/56 +16 | 44/56 +2 |
-
-The app already finds an instrument that leads the band. Splitting has the most to give when the
-wanted instrument is not the lead. No splitter has been measured on these clips yet.
+Separated parts go in `<folder>/<clip>/<instrument>.wav`; `server/splitter/try_local.py` makes them.
+Results from 27 December 2026, with every instrument split at once, are in
+[docs/findings-2026-12.md](../../docs/findings-2026-12.md#what-splitting-adds). The sampler version and the
+splitting windows move a row by up to about four notes, so treat smaller differences as noise.
