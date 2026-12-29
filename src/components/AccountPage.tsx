@@ -121,7 +121,8 @@ export default function AccountPage() {
           </div>
         )}
         <p className="mb-4 text-xs text-faint">
-          Transcribing, splitting stems and slowing down run on your own device, so they are unlimited on every plan.
+          Transcribing, the instant and 4-stem splits and slowing down run on your own device, so they are unlimited on
+          every plan. Taking out one instrument runs on our server, so it has a monthly limit, shown in the studio.
         </p>
         {native ? (
           <p className="text-sm text-white/55">{NATIVE_PLAN_NOTE}</p>

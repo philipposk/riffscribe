@@ -23,7 +23,8 @@ learning turned down.
 
 Slow the song without changing the pitch, loop a section, scroll the score
 while you play, tune up, and record yourself over the top. Stem splitting and
-transcription run on the phone. The recording is not uploaded for that.
+transcription run on the phone. Signed in, you can also ask our server to take
+one instrument out of the song; the recording is deleted afterwards.
 
 Sign-in is optional. A free account (Google or an email link) saves the chart
 — the notes, tempo, key and sections — so you can open the same writing on
@@ -56,7 +57,8 @@ content that ships today.
 ## Privacy
 
 - Audio used for stem splitting, transcription, slow-down and overdub stays on
-  the device. It is not the product uploaded to a server.
+  the device. The exception is "Take out one instrument": the player presses it, the
+  song goes to our server for a few minutes, and both files are deleted.
 - An account is optional and is only for saved charts (and, if you use it, the
   assistant's chat text). Charts are the writing — notes, tempo, key, sections
   — not the recording.
@@ -67,8 +69,9 @@ content that ships today.
   (https://riffscribe.6x7.gr/privacy) is the longer version and should be
   linked from both stores.
 - Privacy nutrition / data safety: contact info (email) and user content
-  (saved charts) are optional and tied to the account. Audio is not collected
-  off the device for the studio. Do not declare microphone audio as data
+  (saved charts) are optional and tied to the account. Declare audio as user
+  content that is sent off the device, for app functionality only, because of
+  "Take out one instrument". Do not declare microphone audio as data
   linked to the user unless a later build uploads it.
 
 ## Phone limitations (say this; do not promise desktop speed)

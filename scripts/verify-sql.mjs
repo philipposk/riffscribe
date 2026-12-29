@@ -313,7 +313,8 @@ check("every security definer function is revoked from public", !notRevoked.leng
 const mutable = [...fn].filter(([, f]) => f.name.startsWith("riffscribe_") && f.searchPath === null);
 check("every riffscribe function has a fixed search_path", !mutable.length, mutable.map(([k]) => k).join(", "));
 
-for (const key of ["riffscribe_refund_assistant(uuid,text)", "riffscribe_log_llm(text,text,integer,integer,integer,boolean)", "riffscribe_plan(uuid)"]) {
+for (const key of ["riffscribe_refund_assistant(uuid,text)", "riffscribe_log_llm(text,text,integer,integer,integer,boolean)", "riffscribe_plan(uuid)",
+  "riffscribe_split_usage(uuid)", "riffscribe_split_start(uuid,text,integer)"]) {
   const rv = fnRevokes.get(key) ?? new Set();
   const gr = fnGrants.get(key) ?? new Set();
   check(`${key} is closed to browsers`, fn.has(key) && ["public", "anon", "authenticated"].every((r) => rv.has(r)) && !gr.has("anon") && !gr.has("authenticated"));
@@ -340,15 +341,15 @@ const sharedCreate = timeline.findIndex((e) => e[1] === "create policy riffscrib
 const sharedDrop = timeline.findIndex((e, i) => i > sharedCreate && e[1] === "drop policy riffscribe_charts|riffscribe: read shared charts");
 check("`for select using (shared = true)` is dropped later", sharedCreate >= 0 && sharedDrop > sharedCreate);
 
-for (const t of ["riffscribe_customers", "riffscribe_admins", "riffscribe_settings", "riffscribe_llm_usage"]) {
+for (const t of ["riffscribe_customers", "riffscribe_admins", "riffscribe_settings", "riffscribe_llm_usage", "riffscribe_splits"]) {
   check(`${t} exists`, tables.has(t));
 }
 const adminPolicies = finalPolicies.filter(([k]) => /^riffscribe_(settings|llm_usage)\|/.test(k));
 check("settings and usage policies all go through riffscribe_is_admin()",
   adminPolicies.length === 4 && adminPolicies.every(([, p]) => /\(select public\.riffscribe_is_admin\(\)\)/i.test(p.text)));
 check("no policy lets anyone write riffscribe_llm_usage", !adminPolicies.some(([k, p]) => k.startsWith("riffscribe_llm_usage") && !/ for select /i.test(p.text)));
-const noPolicy = ["riffscribe_customers", "riffscribe_admins", "riffscribe_webhook_events"].filter((t) => finalPolicies.some(([k]) => k.startsWith(`${t}|`)));
-check("customers, admins and webhook events have no policies (service role only)", !noPolicy.length, noPolicy.join(", "));
+const noPolicy = ["riffscribe_customers", "riffscribe_admins", "riffscribe_webhook_events", "riffscribe_splits"].filter((t) => finalPolicies.some(([k]) => k.startsWith(`${t}|`)));
+check("customers, admins, webhook events and splits have no policies (service role only)", !noPolicy.length, noPolicy.join(", "));
 
 /* ----------------------------------------- the app after anon loses the table */
 

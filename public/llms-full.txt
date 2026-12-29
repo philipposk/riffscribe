@@ -1,14 +1,14 @@
 # Riffscribe — full description
 
-> Turn any song into sheet music, tab and MIDI; split stems; slow down without changing pitch; record over it. Free, in the browser, nothing uploaded. https://riffscribe.6x7.gr · Made by 6x7 (https://6x7.gr).
+> Turn any song into sheet music, tab and MIDI; split stems; slow down without changing pitch; record over it. Free, in the browser. https://riffscribe.6x7.gr · Made by 6x7 (https://6x7.gr).
 
 ## Pricing
 
-Free: the whole studio runs in the browser with no account. Optional sign-in saves up to 10 songs and 100 assistant requests a month. Pro (€5/month, 1,000 songs, 2,000 assistant requests) is listed and becomes purchasable once billing is enabled.
+Free: the whole studio runs in the browser with no account. Optional sign-in saves up to 10 songs and 100 assistant requests a month, and takes one instrument out of a song up to 10 times a month. Pro (€5/month, 1,000 songs, 2,000 assistant requests, 100 instruments taken out) is listed and becomes purchasable once billing is enabled.
 
-Everything heavy runs inside the browser tab. No upload, no server-side
-inference for the audio work, no per-minute pricing — the audio never leaves
-the machine. The studio itself needs no account; signing in adds saved songs,
+Everything heavy runs inside the browser tab, with no per-minute pricing. One
+optional step does not: "Take out one instrument" sends the song to our server,
+separates that instrument (or the voice) and deletes the files afterwards. The studio itself needs no account; signing in adds saved songs,
 the assistant and, once billing is open, Pro.
 
 ## What it does

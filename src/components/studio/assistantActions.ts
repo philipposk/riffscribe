@@ -6,7 +6,7 @@ import { barsToLoop, summarise, type TakeReport } from "@/lib/transcribe/compare
 import { INSTRUMENTS, STEM_NAMES, type InstrumentId, type Part, type TranscriptionSettings } from "@/lib/types";
 import {
   barsLabel, fmtTime, instrumentPatch, type Busy, type Channels, type EngineRef, type ExportFormat, type Loop,
-  type MixState, type Setter, type Source, type StemMode, type TrackMeta, type TransportState,
+  pickRows, type MixState, type Setter, type Source, type StemMode, type TrackMeta, type TransportState,
 } from "./constants";
 
 /** Everything the assistant's capabilities read or call, as it stands in the render that built them. */
@@ -50,6 +50,14 @@ export interface AssistantContext {
   exportTrack: (id: string, format?: ExportFormat) => Promise<void>;
 }
 
+/** The rows of the split there is, by the names notes can be asked from. */
+function stemNames(stems: StemSet | null, mode: StemMode): string[] {
+  if (!stems) return [];
+  if (mode === "ai") return [...STEM_NAMES];
+  const picked = pickRows(mode).map((r) => r.id);
+  return picked.length ? picked : ["vocals", "other"];
+}
+
 /**
  * The page assistant's capabilities. Rebuilt every render so they always act on
  * current state; the studio keeps a ref to the latest copy.
@@ -72,7 +80,9 @@ export function buildAssistantActions(ctx: AssistantContext): AssistantActions {
         stems
           ? stemMode === "ai"
             ? "It has been split into four stems."
-            : "The centre channel has been pulled out."
+            : pickRows(stemMode).length
+              ? `${pickRows(stemMode)[0].label} has been split out, with everything else on its own row.`
+              : "The centre channel has been pulled out."
           : "It has not been split into stems.",
         parts.length
           ? `${parts.length} part${parts.length > 1 ? "s are" : " is"} written out: ${parts
@@ -114,8 +124,10 @@ export function buildAssistantActions(ctx: AssistantContext): AssistantActions {
       if (busy) return "Something else is already running.";
       let from: Source | undefined;
       if (src) {
-        const wanted = src.toLowerCase().trim();
-        const have: string[] = !stems ? [] : stemMode === "ai" ? [...STEM_NAMES] : ["vocals", "other"];
+        const have = stemNames(stems, stemMode);
+        const asked = src.toLowerCase().trim();
+        // "trumpet" is what a person says for the row called "pick:trumpet"
+        const wanted = have.includes(`pick:${asked}`) ? `pick:${asked}` : asked;
         if (wanted !== "mix" && !have.includes(wanted)) {
           return stems
             ? `There is no "${src}" source here. Available: mix${have.length ? `, ${have.join(", ")}` : ""}.`
@@ -220,7 +232,7 @@ export function buildAssistantActions(ctx: AssistantContext): AssistantActions {
       songLoaded: !!audio,
       fileName: file?.name ?? null,
       durationSeconds: Math.round(transport.duration),
-      stems: stems ? (stemMode === "ai" ? ["vocals", "drums", "bass", "other"] : ["vocals", "other"]) : [],
+      stems: stemNames(stems, stemMode),
       transcribed: parts.length > 0,
       parts: parts.map((p) => ({
         id: p.id,

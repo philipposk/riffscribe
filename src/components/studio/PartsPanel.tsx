@@ -8,7 +8,7 @@ import {
 } from "@/lib/types";
 import ScoreView from "../ScoreView";
 import {
-  STEM_LABEL, instrumentPatch, type Busy, type Setter, type Source, type StemMode, type TransportState,
+  STEM_LABEL, instrumentPatch, pickRows, stemLabel, type Busy, type Setter, type Source, type StemMode, type TransportState,
 } from "./constants";
 import ExportMenu, { type ExportMenuProps } from "./ExportMenu";
 
@@ -72,6 +72,7 @@ export default function PartsPanel({
             {stems && stemMode === "ai" && STEM_NAMES.map((n) => (
               <option key={n} value={n}>{STEM_LABEL[n].label}</option>
             ))}
+            {stems && pickRows(stemMode).map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
             {stems && stemMode === "instant" && (
               <>
                 <option value="vocals">Centre / vocal</option>
@@ -220,7 +221,7 @@ export default function PartsPanel({
               </select>
               <span className="text-xs text-faint">
                 {part.notes.length} notes · {part.keyName} · from{" "}
-                {part.source === "mix" ? "the full mix" : part.source}
+                {part.source === "mix" ? "the full mix" : part.source.startsWith("pick:") ? stemLabel(part.source)?.label.toLowerCase() : part.source}
               </span>
               <span className="ml-auto flex items-center gap-2">
                 {!part.monophonic && (

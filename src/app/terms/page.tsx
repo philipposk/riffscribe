@@ -5,7 +5,7 @@ import { PLANS } from "@/lib/plans";
 
 export const metadata = { title: "Terms — Riffscribe" };
 
-const UPDATED = "1 December 2026";
+const UPDATED = "29 December 2026";
 
 function H({ id, children }: { id?: string; children: React.ReactNode }) {
   return <h2 id={id} className="mb-2 mt-8 scroll-mt-6 text-lg font-medium text-white">{children}</h2>;
@@ -36,8 +36,10 @@ export default function Terms() {
 
         <H>2. The service</H>
         <p>Riffscribe turns a recording into notation, tablature and practice tools. Transcription runs in your browser
-          and is a best-effort first draft; it will contain mistakes. Audio you load is processed on your own device and
-          is never uploaded to us.</p>
+          and is a best-effort first draft; it will contain mistakes. Audio you load is processed on your own device.
+          The one exception is &ldquo;Take out one instrument&rdquo;: when you press it, the song is sent to our server,
+          the instrument is separated, and both files are deleted. Only send recordings you have the right to use this
+          way. This split has a monthly limit and may be unavailable when everyone&rsquo;s share of it is used up.</p>
         <p className="mt-2">The assistant is an AI system. Its answers can be wrong, so check anything that matters
           before relying on it. Charts you save (notes, tempo, key, sections) are stored under your account until you
           delete them, and you keep ownership of them. We only store and display them back to you and to people you

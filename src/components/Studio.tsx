@@ -4,7 +4,8 @@
  *   1. load a song           4. practise (speed / key / loop)
  *   2. split it into stems   5. record yourself over it
  *   3. transcribe to score + tab
- * Every step runs locally in the browser — no upload, no account, no queue.
+ * Every step runs locally in the browser — no upload, no account, no queue — except taking one
+ * instrument out on the server (src/lib/split), which the player asks for each time.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CircleHelp, Music2, Wrench } from "lucide-react";
@@ -16,11 +17,11 @@ import type { MixTrack } from "./Mixer";
 import SaveBar from "./SaveBar";
 import { HANDOFF_ID_KEY, HANDOFF_KEY } from "./SharedChart";
 import AccountMenu from "./AccountMenu";
-import { useAccount } from "@/lib/store/account";
+import { accountChanged, useAccount } from "@/lib/store/account";
 import { findSong, lastSong, rememberSong } from "@/lib/store/lastSong";
 import { buildAssistantActions } from "./studio/assistantActions";
 import {
-  ENSEMBLES, STEM_LABEL, barsLabel, type Busy, type Channels, type ExportFormat, type GuideTrack, type Source,
+  ENSEMBLES, STEM_LABEL, barsLabel, pickRows, stemLabel, type Busy, type Channels, type ExportFormat, type GuideTrack, type Source,
   type StemMode, instrumentPatch,
 } from "./studio/constants";
 import * as exp from "./studio/exports";
@@ -61,6 +62,8 @@ import {
 } from "@/lib/store/cache";
 import { clearSplitNote, mayRestore, noteRestore, noteSplit, splitClosedMessage, takeSplitNote } from "@/lib/store/splitNote";
 import { isAppleTouch } from "@/lib/device";
+import { MAX_SPLIT_SECONDS, pickOf, pickedId, placeOf, type PickMode } from "@/lib/split/parts";
+import { splitPart, SplitRefused } from "@/lib/split/client";
 import { clearBlocks, doneBlocks, getBlock, putBlock } from "@/lib/store/partialSplit";
 import {
   channelsToAudioBuffer, lastTranscriptionRanIn, toModelInput, transcribeAudio, transcribeAudioFull,
@@ -838,6 +841,8 @@ export default function Studio() {
     } else if (stems && stemMode === "instant") {
       out.push({ id: "vocals", label: "Centre / vocal", hint: "what was panned to the middle" });
       out.push({ id: "other", label: "Backing track", hint: "everything else" });
+    } else if (stems && pickedId(stemMode)) {
+      out.push(...pickRows(stemMode));
     } else if (audio) {
       out.push({ id: "original", ...STEM_LABEL.original });
     }
@@ -845,7 +850,7 @@ export default function Studio() {
     for (const part of parts) {
       const nth = (seen.get(part.instrument) ?? 0) + 1;
       seen.set(part.instrument, nth);
-      const line = part.source === "mix" ? "full mix" : STEM_LABEL[part.source]?.label.toLowerCase() ?? part.source;
+      const line = part.source === "mix" ? "full mix" : stemLabel(part.source)?.label.toLowerCase() ?? part.source;
       out.push({
         id: `guide:${part.id}`,
         label: `${INSTRUMENTS[part.instrument].label} · plays the ${line} line${nth > 1 ? ` (${nth})` : ""}`,
@@ -884,7 +889,8 @@ export default function Studio() {
     };
 
     if (stems && stemMode !== "none") {
-      for (const n of STEM_NAMES) if (trackList.some((t) => t.id === n)) push(n, stems[n].left, stems[n].right);
+      const names = pickedId(stemMode) ? pickRows(stemMode).map((r) => r.id as keyof StemSet) : STEM_NAMES;
+      for (const n of names) if (trackList.some((t) => t.id === n)) push(n, stems[n].left, stems[n].right);
     } else {
       push("original", audio.left, audio.right);
     }
@@ -1147,6 +1153,69 @@ export default function Studio() {
   }
 
   /**
+   * One instrument, split out on the server (src/lib/split); resolves with the stems, or null when it
+   * failed, was stopped or another song was loaded. A part this device already has is not sent again.
+   */
+  async function splitPick(id: string): Promise<StemSet | null> {
+    const pick = pickOf(id);
+    if (!audio || !pick) return null;
+    if (audio.left.length > MAX_SPLIT_SECONDS * DEMUCS_SAMPLE_RATE) {
+      setError("Taking out an instrument works on songs up to 10 minutes. Set a loop around the part you want, press Trim song to loop, and try again.");
+      return null;
+    }
+    const my = loadSeq.current;
+    const current = () => my === loadSeq.current;
+    const mode: PickMode = `pick:${id}`;
+    const place = placeOf(id);
+    // Whole songs only, like the other splits; next to the song's own stems, not over them.
+    const cacheKey = key && file && !trimRef.current ? `${key}#${mode}` : null;
+    setError(null);
+    setBusy({ label: "Looking for work you have already done…" });
+    try {
+      const kept = cacheKey ? await getStems(cacheKey, DEMUCS_SAMPLE_RATE) : null;
+      if (!current()) return null;
+      let part = kept?.stems.part, rest = kept?.stems.rest;
+      if (!part || !rest) {
+        const stop = new AbortController();
+        cancelSplitRef.current = () => stop.abort(new Error(SPLIT_PAUSED));
+        ({ part, rest } = await splitPart(audio, id, stop.signal, (step) => { if (current()) setBusy(step); }));
+        accountChanged();
+        if (cacheKey) void putStems(cacheKey, file!.name, { part, rest }, DEMUCS_SAMPLE_RATE, mode);
+      }
+      if (!current()) return null;
+      const none = { left: new Float32Array(0), right: new Float32Array(0) };
+      const set: StemSet = { vocals: none, drums: none, bass: none, other: rest, [place]: part };
+      setStems(set);
+      setStemMode(mode);
+      setSource(place);
+      setSoloed(null);
+      setLog(`${pick.label}: split out of the song. Mute it to play along with the rest.`);
+      return set;
+    } catch (e) {
+      if (!current()) return null;
+      if (e instanceof Error && e.message === SPLIT_PAUSED) setLog("Stopped. The song was deleted from our server.");
+      else setError(e instanceof SplitRefused ? e.message : humanError(e, "split"));
+      accountChanged();
+      return null;
+    } finally {
+      if (current()) {
+        cancelSplitRef.current = null;
+        setBusy(null);
+      }
+    }
+  }
+
+  /** "Take it out and write the notes": the server split, then its part for the chosen instrument. */
+  async function takeOut(id: string): Promise<void> {
+    const set = await splitPick(id);
+    if (!set || !pickOf(id)?.range) return;
+    const place = placeOf(id);
+    if (await transcribeFrom(set[place], place, settings.instrument, { stem: `pick:${id}` })) {
+      document.getElementById("studio-score")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }
+
+  /**
    * AI split only. Instant vocal removal is never gated.
    * A phone that reports 4 GB or less gets a warning and can still continue.
    */
@@ -1362,6 +1431,9 @@ export default function Studio() {
     // the notes an instant split's centre channel produced. `stem` is for callers that have just
     // split, while the stemMode state is still the old one.
     const split = sourceName === "mix" ? "mix" : (opts.stem ?? stemMode);
+    // A picked instrument is listened for over its own notes, not those of the one it is written for:
+    // a flute's top notes still count when they end up an octave down on a guitar.
+    const heard = sourceName === "other" ? undefined : pickOf(pickedId(split) ?? "")?.range;
     const variant =
       `${split}:${sourceName}:${instrumentId}:${settings.onsetThreshold}:${settings.frameThreshold}:${settings.minNoteLength}` +
       `:v2:${voice ? "voice" : "inst"}`;
@@ -1380,8 +1452,8 @@ export default function Studio() {
           onsetThreshold: settings.onsetThreshold,
           frameThreshold: settings.frameThreshold,
           minNoteLength: settings.minNoteLength,
-          minMidi: inst.range[0],
-          maxMidi: inst.range[1],
+          minMidi: heard?.[0] ?? inst.range[0],
+          maxMidi: heard?.[1] ?? inst.range[1],
           wantPeaks: mono,
         };
     try {
@@ -1430,6 +1502,8 @@ export default function Studio() {
         notes = placed.notes;
         contour = placed.contour;
         octaves = placed.octaves;
+      } else if (heard) {
+        notes = fitToRange(found, inst.range);
       }
       const k = estimateKey(chromaFromNotes(notes));
       const part = addPart({
@@ -1511,7 +1585,8 @@ export default function Studio() {
   async function replaceVoice(instrumentId: InstrumentId, quality: "quick" | "clean") {
     if (!audio || busy) return;
     const wanted: StemMode = quality === "quick" ? "instant" : "ai";
-    let set: StemSet | null = stems && (stemMode === wanted || stemMode === "ai") ? stems : null;
+    const sung = stemMode === "pick:vocal" || stemMode === "pick:lead-vocal";
+    let set: StemSet | null = stems && (stemMode === wanted || stemMode === "ai" || sung) ? stems : null;
     // Which split `set` came from: stemMode state is still the old one right after a split.
     let usedMode: StemMode = stemMode;
     // The instant split cannot separate a mono recording: the AI split can.
@@ -2065,6 +2140,7 @@ export default function Studio() {
               mixTracks, activeSolo, setSoloed, exportTrack, setMix, exportMenu,
               stemMode: stems ? stemMode : "none", instrument: settings.instrument,
               setInstrument: (id: InstrumentId) => patch(instrumentPatch(id)), writePart,
+              signedIn: !!signedIn, takeOut,
             }} />
 
             {/* 3 — practise */}

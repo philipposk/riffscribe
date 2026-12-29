@@ -7,8 +7,9 @@ over the top.
 
 Live at **https://riffscribe.6x7.gr**
 
-Everything heavy runs inside the browser tab. No upload, no server-side inference,
-no per-minute pricing — the audio never leaves the machine. The studio itself
+Everything heavy runs inside the browser tab, with no per-minute pricing. One
+optional step does not: "Take out one instrument" sends the song to our server,
+separates that instrument (or the voice) and deletes the files afterwards. The studio itself
 needs no account; signing in adds saved songs, the assistant and, once billing is
 open, Pro.
 
@@ -165,8 +166,9 @@ order given in [`supabase/README.md`](supabase/README.md). Enable pg_cron first
 ## Accounts, plans and billing
 
 Free allows 10 saved songs and 100 assistant requests a month; Pro (€5 / month)
-allows 1000 and 2000. Transcription and stem splitting run on your device and
-are never metered. `supabase/accounts.sql` holds the usage table, the limits and
+allows 1000 and 2000. Transcription and the instant and 4-stem splits run on your device and
+are never metered. Taking one instrument out on the server (`/api/split`, the splitter in
+[`server/splitter/`](server/splitter/README.md)) is, at 10 and 100 a month. `supabase/accounts.sql` holds the usage table, the limits and
 the functions behind the account menu; the numbered files in `supabase/migrations/`
 add to it (apply order in [`supabase/README.md`](supabase/README.md)). Stripe
 checkout, the billing portal, the webhook and the 14-day withdrawal are

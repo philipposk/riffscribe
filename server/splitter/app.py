@@ -13,6 +13,8 @@ import pathlib
 
 import modal
 
+# The app's own storage (the bucket riffscribe-splits): no other address is read from or written to.
+STORAGE = "https://fmrnqepyyjucnfbrqawl.supabase.co/storage/v1/object/"
 CODE_COMMIT = "7782c264f1b8bd038835883ea6f3d0b20ae52c2c"
 RELEASE = "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.21"
 CONFIG = ("mvsep_mega_model_bs_roformer_53_stems.yaml", "7e198062a251587088adb91215a4f44ab59e67bd62fcc805cf54d6e7dfc51103")
@@ -56,16 +58,22 @@ def _decode(data: bytes):
 
 def _encode(audio, fmt: str) -> bytes:
     import subprocess
+    import tempfile
 
-    how = ["-f", "wav"] if fmt == "wav" else ["-b:a", "192k", "-f", "mp3"]
-    return subprocess.run(
-        ["ffmpeg", "-v", "error", "-f", "f32le", "-ar", "44100", "-ac", "2", "-i", "pipe:0", *how, "pipe:1"],
-        input=audio.astype("float32").tobytes(), capture_output=True, check=True,
-    ).stdout
+    how = {"wav": [], "mp3": ["-b:a", "192k"], "flac": ["-sample_fmt", "s16"]}[fmt]
+    # To a file, not a pipe: only then can ffmpeg go back and write the length at the start.
+    with tempfile.TemporaryDirectory() as folder:
+        out = pathlib.Path(folder, f"part.{fmt}")
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-f", "f32le", "-ar", "44100", "-ac", "2", "-i", "pipe:0", *how, str(out)],
+            input=audio.astype("float32").tobytes(), capture_output=True, check=True,
+        )
+        return out.read_bytes()
 
 
+# In the EU, like the storage, so the song itself never leaves it (15% dearer).
 # One machine at a time, gone 20 seconds after its last song: the bill can't run away.
-@app.cls(image=image, gpu=GPU, memory=6144, timeout=300, scaledown_window=20, max_containers=1, retries=0)
+@app.cls(image=image, gpu=GPU, region="eu", memory=6144, timeout=300, scaledown_window=20, max_containers=1, retries=0)
 class Worker:
     @modal.enter()
     def load(self):
@@ -95,8 +103,9 @@ class Worker:
                 data += block
                 if len(data) > MAX_BYTES:
                     raise ValueError("too big")
-        done = self.split_bytes.local(data, instrument)
-        put = requests.put(target_url, data=done.pop("sound"), headers={"content-type": "audio/mpeg"}, timeout=60, allow_redirects=False)
+        # FLAC keeps every sample where it was, so the app can take the part back out of the song.
+        done = self.split_bytes.local(data, instrument, "flac")
+        put = requests.put(target_url, data=done.pop("sound"), headers={"content-type": "audio/flac"}, timeout=120, allow_redirects=False)
         if not 200 <= put.status_code < 300:
             raise ValueError("could not save the part")
         return done
@@ -113,8 +122,8 @@ def start(job: dict) -> dict:
 
     if not all(isinstance(job.get(k), str) and job[k] for k in ("source_url", "target_url", "instrument")):
         raise HTTPException(400, "source_url, target_url and instrument are needed")
-    if not all(job[k].startswith("https://") for k in ("source_url", "target_url")):
-        raise HTTPException(400, "https links only")
+    if not all(job[k].startswith(STORAGE) for k in ("source_url", "target_url")):
+        raise HTTPException(400, "links to Riffscribe's own storage only")
     call = Worker().split_links.spawn(job["source_url"], job["target_url"], job["instrument"])
     return {"id": call.object_id}
 

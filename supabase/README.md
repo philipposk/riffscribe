@@ -10,7 +10,7 @@ Every file can be run more than once, but the base files (`schema.sql`,
 which the migrations later replace (the shared-chart listing policy, the plan
 lookup, delete-my-data, the song-cap lock, `search_path`). After re-running any
 base file, re-run every migration you had already applied, in order (0003 to
-0007; all are idempotent). Do not re-run a base file alone on the shared
+0008; all are idempotent). Do not re-run a base file alone on the shared
 project. Apply them in this order, in the SQL editor or with
 `supabase db execute -f <file>`:
 
@@ -24,6 +24,7 @@ project. Apply them in this order, in the SQL editor or with
 | 6 | `migrations/0005_hardening.sql` | policies `to authenticated`, anon closed out of the tables, fixed `search_path` on every function, song-cap lock, retention jobs | **after the release is deployed**, after 0004 |
 | 7 | `migrations/0006_billing.sql` | `riffscribe_customers`, `past_due` keeps Pro | any time after 4 |
 | 8 | `migrations/0007_admin.sql` | admins, settings, model-usage counts, `riffscribe_is_admin`, `riffscribe_log_llm` | any time after 4 |
+| 9 | `migrations/0008_splits.sql` | splitting one instrument on the server: `riffscribe_splits`, the monthly limits, the private `riffscribe-splits` bucket | any time after 2 |
 
 Why 0004 and 0005 wait for the deploy: until the release that reads shared
 charts through `riffscribe_shared_chart` is live, the running app reads a
@@ -56,6 +57,7 @@ when their file runs. If it was off, enable it and re-run the file. Jobs:
 | `riffscribe-webhook-events-retention` | daily 03:17 | Stripe event ids older than 30 days |
 | `riffscribe-usage-retention` | 1st of the month 03:23 | usage counters older than 24 months |
 | `riffscribe-llm-usage-retention` | daily 03:29 | model-usage counts older than 400 days |
+| `riffscribe-splits-retention` | daily 03:31 | split counts older than 40 days (the sound files go within hours, by `/api/split/sweep`) |
 
 ```sql
 select jobname, schedule, command from cron.job where jobname like 'riffscribe-%';

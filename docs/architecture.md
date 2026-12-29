@@ -18,19 +18,24 @@ detail read `docs/voice-to-cello.md`.
  │     ├── IndexedDB: stems, transcriptions, mixer, last take        │
  │     └── alphaTab: draws the score (no synth, no second clock)     │
  └───────────────┬───────────────────────────────────────────────────┘
-                 │ only text and small JSON, never audio
+                 │ text and small JSON; audio only for "take out one instrument"
  ┌───────────────▼───────────────────────────────────────────────────┐
  │  Next.js server (Vercel)                                          │
  │    /api/pa/v1/llm/complete  the assistant's model call            │
  │    /api/checkout /api/portal /api/stripe/webhook /api/withdraw    │
  │    /api/account  /api/admin/settings  /api/health                 │
+ │    /api/split    one instrument out of a song (splitter on Modal) │
  └───────────────┬───────────────────────────────────────────────────┘
                  │
         Supabase (shared 6x7 project)        Stripe        Anthropic / OpenRouter
 ```
 
-Nothing sensible runs on the server for the audio. That is a product decision: no upload, no
-per-minute cost, nothing to host that is not ours to host.
+The audio work runs in the browser: no upload, no per-minute cost, nothing to host that is not ours to
+host. The one exception is taking a single instrument out of a song, which no browser can do yet. The
+browser uploads an MP3 to a private Supabase bucket with a signed link, `/api/split` starts the splitter
+on Modal ([`server/splitter/`](../server/splitter/README.md)), the browser fetches the part, and both files
+are deleted at once, or by the hourly `/api/split/sweep`. Signed-in people only, with a monthly limit each
+and one for everybody (`supabase/migrations/0008_splits.sql`).
 
 ## Directories
 
@@ -43,6 +48,7 @@ per-minute cost, nothing to host that is not ours to host.
 | `src/lib/store/` | `cache.ts` (stems, transcriptions, mixer and the last take on the device), `charts.ts` and `chartSave.ts` (saved and shared charts), `account.ts`, `lastSong.ts`, `partialSplit.ts`. |
 | `src/lib/llm/` | The assistant's model layer: `models.ts` (allowlist, tasks, prices, fallback order), `anthropic.ts`, `openrouter.ts`, `settings.ts`, `complete.ts`. See `docs/admin-and-llm.md`. |
 | `src/lib/billing/`, `stripe.ts`, `billingFlow.ts`, `billingLive.ts` | Stripe client, the webhook's pure logic, checkout's customer choice, the public billing switch. See `docs/billing-go-live.md`. |
+| `src/lib/split/` | Taking one instrument out on the server: `parts.ts` (the instruments), `flow.ts` (the server's steps), `server.ts` (settings), `client.ts` and `align.ts` (the browser's side). |
 | `src/lib/supabase/` | Browser client and the server helpers (`caller`, `serviceClient`). |
 | `src/lib/workers/` | The four workers. |
 | `supabase/` | `supabase/schema.sql`, `supabase/accounts.sql`, `supabase/assistant_chats.sql`, `supabase/migrations/`, and `supabase/README.md` with the apply order. |

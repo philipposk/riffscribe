@@ -2,7 +2,9 @@ import { Check, FileMusic, Loader2, Scissors, Wand2 } from "lucide-react";
 
 import { INSTRUMENTS, type InstrumentId } from "@/lib/types";
 import Mixer, { type MixTrack } from "../Mixer";
-import { STEM_LABEL, type Busy, type MixState, type Setter, type Source, type StemMode } from "./constants";
+import { pickedId } from "@/lib/split/parts";
+import { STEM_LABEL, pickRows, type Busy, type MixState, type Setter, type Source, type StemMode } from "./constants";
+import PickInstrument from "./PickInstrument";
 import ExportMenu, { type ExportMenuProps } from "./ExportMenu";
 
 /** Step 2: instant or AI split, the mixer, and the export menu. */
@@ -31,10 +33,13 @@ export interface SplitPanelProps {
   setInstrument: (id: InstrumentId) => void;
   /** Write one stem out as notes and go to the score. */
   writePart: (from: Source) => Promise<void>;
+  signedIn: boolean;
+  /** Split one instrument out on the server and write its notes. */
+  takeOut: (id: string) => Promise<void>;
 }
 
 /** Drums are left out: the transcriber writes pitches, and a kit has none to write. */
-const WRITABLE: Record<Exclude<StemMode, "none">, { id: Source; label: string; hint: string }[]> = {
+const WRITABLE: Record<"ai" | "instant", { id: Source; label: string; hint: string }[]> = {
   ai: (["vocals", "bass", "other"] as const).map((id) => ({ id, ...STEM_LABEL[id] })),
   instant: [
     { id: "vocals", label: "Centre / vocal", hint: "usually the singer" },
@@ -42,9 +47,13 @@ const WRITABLE: Record<Exclude<StemMode, "none">, { id: Source; label: string; h
   ],
 };
 
+const writable = (mode: Exclude<StemMode, "none">) =>
+  mode === "ai" || mode === "instant" ? WRITABLE[mode] : pickRows(mode).filter((r) => r.id !== "drums");
+
 export default function SplitPanel({
   busy, runInstant, monoNote, startAiSplit, aiSplitCautionGb, setAiSplitCautionGb, runDemucs, restored, forgetSong,
   mixTracks, activeSolo, setSoloed, exportTrack, setMix, exportMenu, stemMode, instrument, setInstrument, writePart,
+  signedIn, takeOut,
 }: SplitPanelProps) {
   return (
     <section className="panel no-print mb-5 p-5">
@@ -99,9 +108,10 @@ export default function SplitPanel({
       )}
       <p className="mb-4 text-xs text-faint">
         Instant is phase-based: no download, about a second, decent on most pop mixes, stereo recordings only.
-        The AI split runs Demucs on your machine — first run pulls a ~180 MB model, then it is cached.
+        The AI split into 4 stems runs Demucs on your machine — first run pulls a ~180 MB model, then it is cached.
         Stems are kept on this device afterwards, so a song is only ever separated once.
       </p>
+      <PickInstrument {...{ busy, signedIn, stemMode, instrument, setInstrument, takeOut }} />
       {stemMode === "none" ? (
         <p className="mb-4 text-xs text-faint">
           Once the song is split, you pick a part here and get its notes for your instrument.
@@ -118,7 +128,7 @@ export default function SplitPanel({
                 ))}
               </select>
             </label>
-            {WRITABLE[stemMode].map((p) => (
+            {writable(stemMode).map((p) => (
               <button key={p.id} className="btn" onClick={() => void writePart(p.id)} disabled={!!busy} title={p.hint}>
                 <FileMusic size={15} aria-hidden /> {p.label}
               </button>
@@ -127,7 +137,9 @@ export default function SplitPanel({
           <p className="mt-2 text-xs text-faint">
             {stemMode === "ai"
               ? "“Everything else” is guitars, keys and strings together. Drums have no pitches to write, so they can only be heard."
-              : "The AI split also gives you the bass on its own."}
+              : pickedId(stemMode)
+                ? "“Everything else” is the rest of the song, with that instrument taken out."
+                : "The AI split also gives you the bass on its own."}
           </p>
         </div>
       )}

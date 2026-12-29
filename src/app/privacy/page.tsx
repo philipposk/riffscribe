@@ -5,23 +5,25 @@ import { COMPANY, companyComplete } from "@/lib/company";
 
 export const metadata = { title: "Privacy — Riffscribe" };
 
-const UPDATED = "1 December 2026";
+const UPDATED = "29 December 2026";
 
 /** What we process, why, and the legal basis (GDPR art. 6). */
 const PROCESSING = [
   ["Account email", "Signing you in and showing your account", "Contract"],
   ["Saved charts", "Storing the songs you choose to save", "Contract"],
-  ["Usage counts", "Applying your plan’s limits (songs saved, assistant requests this month)", "Contract"],
+  ["Usage counts", "Applying your plan’s limits (songs saved, assistant requests and instrument splits this month)", "Contract"],
   ["Billing", "Your plan and subscription status. Invoices are kept for 5 years under Danish bookkeeping law", "Contract; legal obligation"],
   ["Assistant chats", "Showing your chats across devices. You can keep them on this device only, or not save them", "Contract"],
+  ["A song you send to be split", "Only when you press “Take out one instrument”: taking that instrument out of it. Both sound files are deleted when you have the part", "Contract"],
   ["Analytics", "Counting page visits", "Consent"],
   ["Abuse limits", "Your IP address is held in memory to rate-limit requests and is not stored", "Legitimate interest"],
 ];
 
 /** Everyone who handles personal data for us, with where and under which transfer mechanism. */
 const PROCESSORS = [
-  ["Supabase", "Accounts, saved charts, usage", "EU (Frankfurt)", "Stays in the EU"],
+  ["Supabase", "Accounts, saved charts, usage, and a song you send to be split, for as long as that takes", "EU (Frankfurt)", "Stays in the EU"],
   ["Vercel", "Hosting", "US company, EU and US edge", "EU–US Data Privacy Framework and standard contractual clauses"],
+  ["Modal Labs, Inc.", "The computer that takes one instrument out of a song, only when you ask for it. It keeps no copy", "US company. The song is handled in the EU", "Standard contractual clauses"],
   ["Stripe Payments Europe, Ltd.", "Payments. We never see your card. Stripe is an independent controller for fraud and compliance", "Ireland, with US transfers", "Data Privacy Framework and standard contractual clauses"],
   ["Anthropic", "The assistant’s language model. API data is not used for training", "US", "Data Privacy Framework and standard contractual clauses"],
   ["OpenRouter", "Fallback for the assistant’s language model, and the model providers it routes to", "US", "Standard contractual clauses"],
@@ -32,7 +34,7 @@ const PROCESSORS = [
 const STORAGE = [
   ["Sign-in session", "localStorage", "Keeps you signed in", "Necessary"],
   ["rs_at", "Cookie (sent to /api only)", "Lets the assistant and billing requests prove who you are", "Necessary"],
-  ["Stems, transcriptions, last song, partial splits", "IndexedDB on this device", "Caches your work so it is not recomputed. Never leaves the device", "Necessary"],
+  ["Stems, transcriptions, last song, partial splits", "IndexedDB on this device", "Caches your work so it is not recomputed. These copies stay on the device", "Necessary"],
   ["riffscribe:consent", "localStorage", "Remembers your analytics choice", "Necessary"],
   ["Google Identity script", "Loaded from accounts.google.com", "Only on the sign-in screen, so Google can show its button", "Necessary for Google sign-in"],
   ["PostHog id", "localStorage and cookie", "Counts visits", "Only after you accept"],
@@ -72,8 +74,9 @@ export default function Privacy() {
         <p className="mt-2 text-xs text-faint">Last updated {UPDATED}</p>
 
         <H>The short version</H>
-        <p>Your audio never leaves your device. Transcription, stem splitting and slow-down all run inside your browser.
-          Separated stems are cached in your browser&rsquo;s own storage, not on a server. We don&rsquo;t sell your data,
+        <p>Your audio stays on your device, with one exception that you start yourself. Transcription, the instant and
+          4-stem splits and slow-down all run inside your browser. Only when you press &ldquo;Take out one
+          instrument&rdquo; is the song sent to our server, and it is deleted when you have the part. Separated stems are cached in your browser&rsquo;s own storage, not on a server. We don&rsquo;t sell your data,
           don&rsquo;t use it to train models, and make no automated decisions that have legal effect on you.</p>
 
         <H>1. Who is responsible</H>
@@ -108,6 +111,10 @@ export default function Privacy() {
         <ul className="list-disc space-y-1 pl-5">
           <li>Account and saved charts: until you delete them.</li>
           <li>Assistant chats: deleted after 12 months without use.</li>
+          <li>A song you send to be split, and the part taken out of it: deleted as soon as your browser has the part. If
+            the page is closed before that, they are deleted within about four hours.</li>
+          <li>The record that you made a split (which instrument, the song&rsquo;s length and when, not its name): 40
+            days.</li>
           <li>Usage counts: 24 months.</li>
           <li>Payment webhook event ids: 30 days.</li>
           <li>Invoices and payment records at Stripe: 5 years, as bookkeeping law requires.</li>
@@ -115,8 +122,8 @@ export default function Privacy() {
         </ul>
         <p className="mt-2">Deleting your data from your <a className="underline" href="/account">account page</a> removes
           your saved songs, chats and the record that you used Riffscribe. It keeps your shared 6x7 login, which other
-          6x7 apps use (email us to remove that too), and this month&rsquo;s count of assistant requests, so that deleting
-          cannot reset your plan&rsquo;s allowance. That count goes when the login does.</p>
+          6x7 apps use (email us to remove that too), this month&rsquo;s count of assistant requests, and the last 40 days&rsquo; record of splits, so that deleting
+          cannot reset your plan&rsquo;s allowance. Those go when the login does.</p>
 
         <H>6. Your rights</H>
         <p>You can ask to access, correct, export or delete your data, to restrict or object to how we use it, and to

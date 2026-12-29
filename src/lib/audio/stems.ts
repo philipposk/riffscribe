@@ -14,7 +14,10 @@ export interface SeparateProgress {
   message?: string;
 }
 
-export type StemSet = Record<StemName, { left: Float32Array; right: Float32Array }>;
+export type StemSet = Record<StemName, { left: Float32Array; right: Float32Array }> & {
+  /** One instrument split out on the server (src/lib/split); the rest of the song is then `other`. */
+  [picked: `pick:${string}`]: { left: Float32Array; right: Float32Array };
+};
 
 /*
  * Resumable AI split.
