@@ -23,7 +23,8 @@ A 4-minute song took 40 seconds to split on a T4, 96 seconds with the start, for
 
 1. `modal deploy server/splitter/app.py` prints the two web addresses. It accepts links to Riffscribe's own
    storage only (`STORAGE` in `app.py`).
-2. `modal workspace proxy-tokens create` makes the token the addresses ask for.
+2. `modal workspace proxy-tokens create` makes the token the addresses ask for. It is refused until
+   `modal workspace proxy-tokens allow <token id> main` lets it in.
 3. Run `supabase/migrations/0008_splits.sql`.
 4. Set the five variables under "Taking one instrument out" in `.env.example` on the server, never in the
    browser, and deploy the app. Without them the studio does not offer the split.
