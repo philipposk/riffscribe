@@ -90,7 +90,7 @@ export default function LoadPanel({
               inputMode="url"
               className="min-w-0 flex-1"
               aria-label="Link to a song"
-              placeholder="…or paste a link (YouTube, SoundCloud…)"
+              placeholder="…or paste a link (YouTube, Instagram, Facebook…)"
               value={linkUrl}
               disabled={tabRecording}
               onChange={(e) => setLinkUrl(e.target.value)}
@@ -123,15 +123,15 @@ export default function LoadPanel({
             <ol className="mt-3 list-decimal space-y-1 pl-5 text-xs text-faint">
               {canRecord === "yes" && (
                 <>
-                  <li>Press <b>Open the song</b>. Let any advert finish, then pause at the start.</li>
+                  <li>Press <b>Open the song</b>. Let any advert finish, turn its sound on if it is muted, then pause at the start.</li>
                   <li>Come back here, press <b>Record its sound</b>, choose the song&rsquo;s tab and leave its audio switched on.</li>
-                  <li>Play the song to the end, then come back and press <b>Stop and use it</b>.</li>
+                  <li>Play the song once to the end, then come back and press <b>Stop and use it</b>.</li>
                 </>
               )}
               {canRecord === "phone" && (
                 <>
                   <li>Start your phone&rsquo;s screen recording, with the sound on.</li>
-                  <li>Press <b>Open the song</b> and play it to the end, then stop the recording.</li>
+                  <li>Press <b>Open the song</b>, turn its sound on if it is muted, and play it once to the end. Then stop the recording.</li>
                   <li>Come back here and pick that recording in the box above. Only its sound is used.</li>
                 </>
               )}

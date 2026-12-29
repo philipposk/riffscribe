@@ -185,7 +185,8 @@ can read it. The studio recognises these from the container and says so
 
 ## Loading from a link
 
-Paste a link and the studio opens the song in its own tab. In Chrome or Edge on
+Paste a link from any site (YouTube, Instagram, Facebook, TikTok, SoundCloud), or
+a shared message with one in it, and the studio opens the song in its own tab. In Chrome or Edge on
 a computer, **Record its sound** then records that tab while it plays
 (`src/lib/audio/tabSound.ts`): the person picks the tab in the browser's own
 dialog, it takes as long as the song, and nothing is uploaded. Safari and Firefox
