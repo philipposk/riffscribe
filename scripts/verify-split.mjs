@@ -33,7 +33,7 @@ const MODEL = ("accordion acoustic-guitar back-vocal banjo bass bassoon bells bo
   "digital-piano dobro double-bass drums electric-guitar flute french-horn glockenspiel guitar harmonica harp harpsichord " +
   "hh keys kick lead-vocal mandolin marimba oboe organ percussion piano saxophone sitar snare strings synth tambourine " +
   "timpani toms triangle trombone trumpet tuba ukulele viola violin vocal wind wind-chimes woodwind").split(" ");
-const { PICKS, PICK_GROUPS, pickOf, pickedId, placeOf } = parts;
+const { PICKS, PICK_GROUPS, oneNoteAtATime, pickOf, pickedId, placeOf } = parts;
 check("every instrument on offer is one the model knows", PICKS.every((p) => MODEL.includes(p.id)), PICKS.filter((p) => !MODEL.includes(p.id)));
 check("none is listed twice", new Set(PICKS.map((p) => p.id)).size === PICKS.length);
 check("every group is shown", PICKS.every((p) => PICK_GROUPS.includes(p.group)));
@@ -44,6 +44,8 @@ check("a family listens at least as wide as its members",
 check("a trumpet missing notes leads to all wind and brass", pickOf("trumpet").family === "wind");
 check("voices, basses and drums take their usual places", placeOf("lead-vocal") === "vocals" && placeOf("double-bass") === "bass" && placeOf("drums") === "drums");
 check("anything else gets a row of its own", placeOf("trumpet") === "pick:trumpet" && pickedId("pick:trumpet") === "trumpet" && pickedId("ai") === null);
+check("voices and horns play one note at a time, whatever they are written for; strings, guitars and keys may not",
+  ["wind", "trumpet", "lead-vocal"].every((id) => oneNoteAtATime(pickOf(id))) && !["cello", "guitar", "piano"].some((id) => oneNoteAtATime(pickOf(id))));
 check("only drums have no notes to write", PICKS.filter((p) => !p.range).every((p) => placeOf(p.id) === "drums"));
 
 const app = readFileSync("server/splitter/app.py", "utf8");

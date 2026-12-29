@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { registerTsLoader } from "./eval-cello/lib/ts-loader.mjs";
 
 registerTsLoader();
-const { pickLead, singleLine } = await import("../src/lib/transcribe/lead.ts");
+const { pickLead, playsAlone, singleLine, withoutOvertones } = await import("../src/lib/transcribe/lead.ts");
 const { cleanMonoLine } = await import("../src/lib/transcribe/monoline.ts");
 
 const SR = 22050;
@@ -94,6 +94,22 @@ check("a note cut short keeps its pitch bends in time", () => {
 check("one instrument recorded alone goes through whole, soft notes too", () => {
   const solo = melody.map((n, i) => ({ ...n, amplitude: i === 3 ? 0.1 : 0.7 }));
   assert.deepEqual(pickLead(solo), solo);
+});
+
+check("a horn's overtones are not notes, and do not cut its line", () => {
+  const ghosts = [note(0.1, 0.2, TUNE[0] + 28, 0.3), note(3.05, 0.3, TUNE[3] + 12, 0.4), note(5.02, 0.2, TUNE[5] + 19, 0.35)];
+  const heard = [...melody, ...ghosts];
+  assert.deepEqual(withoutOvertones(heard), melody);
+  assert.ok(playsAlone(withoutOvertones(heard)));
+  assert.deepEqual(pitches(singleLine(withoutOvertones(heard), { source: "pick:wind", instrument: "guitar" })), TUNE);
+});
+
+check("real notes above a line stay, and a section is not one line", () => {
+  // an octave as loud as the note under it, a third above it, and an octave after it has ended
+  const kept = [note(0, 1, 60, 0.6), note(0.1, 0.5, 72, 0.55), note(2, 1, 60, 0.6), note(2.1, 0.5, 64, 0.2), note(3.1, 0.5, 72, 0.2)];
+  assert.deepEqual(withoutOvertones(kept), kept);
+  const section = melody.flatMap((n) => [n, { ...n, pitchMidi: n.pitchMidi - 4 }]);
+  assert.equal(playsAlone(withoutOvertones(section)), false);
 });
 
 check("the studio picks the lead from the mix and the everything-else stem", () => {
