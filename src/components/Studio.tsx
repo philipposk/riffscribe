@@ -62,7 +62,7 @@ import {
 } from "@/lib/store/cache";
 import { clearSplitNote, mayRestore, noteRestore, noteSplit, splitClosedMessage, takeSplitNote } from "@/lib/store/splitNote";
 import { isAppleTouch } from "@/lib/device";
-import { MAX_SPLIT_SECONDS, pickOf, pickedId, placeOf, type PickMode } from "@/lib/split/parts";
+import { MAX_SPLIT_SECONDS, oneNoteAtATime, pickOf, pickedId, placeOf, type PickMode } from "@/lib/split/parts";
 import { splitPart, SplitRefused } from "@/lib/split/client";
 import { clearBlocks, doneBlocks, getBlock, putBlock } from "@/lib/store/partialSplit";
 import {
@@ -70,7 +70,7 @@ import {
   type TranscribeFullOptions,
 } from "@/lib/transcribe/basicPitch";
 import { trackContour } from "@/lib/transcribe/contour";
-import { singleLine } from "@/lib/transcribe/lead";
+import { playsAlone, singleLine, withoutOvertones } from "@/lib/transcribe/lead";
 import { placeInRegister } from "@/lib/transcribe/register";
 import { slotTimeline, type Sheet } from "@/lib/transcribe/quantize";
 import { barsToLoop, barsToRange, chartInWindow, markTake, summarise, takeSpan, type TakeReport } from "@/lib/transcribe/compare";
@@ -1408,7 +1408,8 @@ export default function Studio() {
    *
    * New parts are one note at a time when the "single melody line" box is ticked (or `monophonic`
    * says so). Picking an instrument that holds its notes ticks it (instrumentPatch), and it can
-   * still be unticked for double stops or chords.
+   * still be unticked for double stops or chords. A singer or horn taken out on the server is one
+   * note at a time whenever that is how it played.
    * A single line is picked out and cleaned up (singleLine), the singer's pitch curve is tracked through it
    * when there are model peaks, its loudness is read from the audio, and the whole line is moved
    * by octaves onto the instrument (placeInRegister). Resolves with the new part, or null.
@@ -1422,7 +1423,7 @@ export default function Studio() {
     const inst = INSTRUMENTS[instrumentId];
     const my = loadSeq.current;
     const current = () => my === loadSeq.current;
-    const mono = opts.monophonic ?? settings.monophonic;
+    let mono = opts.monophonic ?? settings.monophonic;
     const voice = sourceName === "vocals";
     setError(null);
     setBusy({ label: "Listening for notes…", value: 0 });
@@ -1433,7 +1434,11 @@ export default function Studio() {
     const split = sourceName === "mix" ? "mix" : (opts.stem ?? stemMode);
     // A picked instrument is listened for over its own notes, not those of the one it is written for:
     // a flute's top notes still count when they end up an octave down on a guitar.
-    const heard = sourceName === "other" ? undefined : pickOf(pickedId(split) ?? "")?.range;
+    const picked = sourceName === "other" ? undefined : pickOf(pickedId(split) ?? "");
+    const heard = picked?.range;
+    // Whether a picked singer or horn is written as one line goes by how it played, not by the
+    // instrument it is written for: a trumpet written for guitar is not chords.
+    const mayBeLine = opts.monophonic === undefined && !!picked && oneNoteAtATime(picked);
     const variant =
       `${split}:${sourceName}:${instrumentId}:${settings.onsetThreshold}:${settings.frameThreshold}:${settings.minNoteLength}` +
       `:v2:${voice ? "voice" : "inst"}`;
@@ -1454,7 +1459,7 @@ export default function Studio() {
           minNoteLength: settings.minNoteLength,
           minMidi: heard?.[0] ?? inst.range[0],
           maxMidi: heard?.[1] ?? inst.range[1],
-          wantPeaks: mono,
+          wantPeaks: mono || mayBeLine,
         };
     try {
       const store = workKey();
@@ -1476,6 +1481,13 @@ export default function Studio() {
         }
       }
       if (!current() || !found) return null;
+      if (mayBeLine) {
+        const played = withoutOvertones(found);
+        if (playsAlone(played)) {
+          mono = true;
+          found = played;
+        }
+      }
 
       let notes: NoteEvent[] = found;
       let contour: PitchContour | null = null;

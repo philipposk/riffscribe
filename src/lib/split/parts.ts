@@ -74,6 +74,9 @@ export const PICK_GROUPS: PickGroup[] = [
 
 export const pickOf = (id: string): Pick | undefined => PICKS.find((p) => p.id === id);
 
+/** A voice or a horn sounds one note at a time, so notes over each other are a section, or misheard. */
+export const oneNoteAtATime = (p: Pick): boolean => p.group === "Voice" || p.group === "Wind and brass";
+
 /** A split that holds one picked part and everything around it. */
 export type PickMode = `pick:${string}`;
 /** The picked part, as something notes are written from. */

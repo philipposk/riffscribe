@@ -114,6 +114,20 @@ The 70 seconds of "Summertime" from above, written for guitar in the real studio
   studio should offer the family (wind, brass, strings) as well as the instrument. The family is no help
   when two instruments of one family play together. This is one song; more real ones are needed.
 
+The first song split on the live site (29 December) was another 60 seconds of it: "wind", written for
+guitar. Because a guitar can play chords, the part was written with chords allowed, and ten overtones
+of the trumpet came out as notes. A voice or a horn is now written as one line whenever that is how it
+played, whatever it is written for, and its overtones are dropped first (`withoutOvertones` in
+`src/lib/transcribe/lead.ts`). Of about 125 trumpet notes (the end of the answer is timed by tempo only):
+
+| Written | Right | Extra |
+|---|---|---|
+| With chords allowed, as it was | 112 | 33 |
+| As one line | 104 | 10 |
+| As one line, overtones dropped first | 106 | 8 |
+
+Most of the right notes lost are quick repeats of one pitch, which the clean-up joins.
+
 ## Which splitter
 
 MVSep Mega on Modal is the choice, and the studio uses it for "Take out one instrument". Prices are the

@@ -139,8 +139,26 @@ function scoresOf(notes: NoteEvent[], audio: LeadAudio | null): number[] {
   });
 }
 
+/** The second to sixth harmonics, in semitones above the note itself. */
+const OVERTONES = [12, 19, 24, 28, 31];
+/** An overtone heard as a note of its own is weaker than this share of the note under it. */
+const OVERTONE_MAX = 0.7;
+
+/**
+ * The notes without the overtones the model took for notes: weak ones that sound with a louder note
+ * and sit on one of its harmonics. Only for an instrument that plays one note at a time; on a piano
+ * a soft high note over a loud low one may well be played.
+ */
+export function withoutOvertones(notes: NoteEvent[]): NoteEvent[] {
+  const end = (n: NoteEvent) => n.startTimeSeconds + n.durationSeconds;
+  return notes.filter((n) => !notes.some((base) =>
+    OVERTONES.includes(n.pitchMidi - base.pitchMidi) &&
+    n.amplitude < OVERTONE_MAX * base.amplitude &&
+    base.startTimeSeconds < end(n) && end(base) > n.startTimeSeconds));
+}
+
 /** True when the notes hardly ever sound together: a singer or a horn recorded alone. */
-function playsAlone(notes: NoteEvent[]): boolean {
+export function playsAlone(notes: NoteEvent[]): boolean {
   let together = 0, sounding = 0;
   notes.forEach((a, i) => {
     sounding += a.durationSeconds;
