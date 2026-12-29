@@ -30,11 +30,21 @@ check("a Windows laptop with a touch screen", tabRecordingSupport({ userAgent: "
 
 check("a share link", linkIn(" https://youtu.be/b4yfJccwu2g?is=x ")?.hostname, "youtu.be");
 check("without https", linkIn("youtube.com/watch?v=b4yfJccwu2g")?.href, "https://youtube.com/watch?v=b4yfJccwu2g");
+for (const [pasted, href] of [
+  ["https://www.instagram.com/reel/DAbc_123/?igsh=MzRl", "https://www.instagram.com/reel/DAbc_123/?igsh=MzRl"],
+  ["https://fb.watch/xyz/", "https://fb.watch/xyz/"],
+  ["Listen to this https://on.soundcloud.com/abc on #SoundCloud", "https://on.soundcloud.com/abc"],
+  ["Δες αυτό: https://www.facebook.com/share/v/1Ab/.", "https://www.facebook.com/share/v/1Ab/"],
+  ["(https://youtu.be/abc)", "https://youtu.be/abc"],
+  ["https://example.com/song_(live)", "https://example.com/song_(live)"],
+]) check(`the link in "${pasted}"`, linkIn(pasted)?.href, href);
 for (const bad of ["", "summertime", "chet baker summertime", "javascript:alert(1)", "data:text/html,x", "file:///etc/passwd"])
   check(`not a link: "${bad}"`, linkIn(bad), null);
 
 check("named after the video", nameFromLink(linkIn("https://www.youtube.com/watch?v=b4yfJccwu2g&t=3")), "youtube.com b4yfJccwu2g");
 check("named after a short link", nameFromLink(linkIn("https://youtu.be/b4yfJccwu2g")), "youtu.be b4yfJccwu2g");
+check("named after a reel", nameFromLink(linkIn("https://www.instagram.com/reel/DAbc_123/?igsh=MzRl")), "instagram.com DAbc_123");
+check("named after a Facebook post", nameFromLink(linkIn("https://www.facebook.com/story.php?story_fbid=55&id=9")), "facebook.com 55");
 check("a name without a link", nameFromLink(null), "Recorded song");
 
 const quiet = new Float32Array(1000);

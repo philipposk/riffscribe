@@ -34,9 +34,14 @@ export function tabRecordingSupport(nav: Nav): TabRecording {
   return nav.userAgentData && typeof nav.mediaDevices?.getDisplayMedia === "function" ? "yes" : "other-browser";
 }
 
-/** The web address in what was pasted, or null. "youtu.be/abc" counts; "javascript:" does not. */
+/**
+ * The web address in what was pasted, or null, from any site. "youtu.be/abc" counts; "javascript:"
+ * does not. Apps often share a sentence with the link inside it, so a full address is picked out.
+ */
 export function linkIn(pasted: string): URL | null {
-  const word = pasted.trim();
+  const inside = pasted.match(/https?:\/\/[^\s<>"]+/i)?.[0].replace(/[.,;:!?'…»”’]+$/, "");
+  // the bracket around "(https://…)" is not part of it
+  const word = (inside && !inside.includes("(") ? inside.replace(/[)\]]+$/, "") : inside) ?? pasted.trim();
   if (!word || /\s/.test(word)) return null;
   try {
     const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(word) ? word : `https://${word}`);
@@ -50,7 +55,7 @@ export function linkIn(pasted: string): URL | null {
 export function nameFromLink(url: URL | null): string {
   if (!url) return "Recorded song";
   const host = url.hostname.replace(/^(www|m|music)\./, "");
-  const id = url.searchParams.get("v") || url.pathname.split("/").filter(Boolean).pop() || "";
+  const id = url.searchParams.get("v") || url.searchParams.get("story_fbid") || url.pathname.split("/").filter(Boolean).pop() || "";
   return `${host} ${id}`.replace(/[^\w.-]+/g, " ").trim();
 }
 
