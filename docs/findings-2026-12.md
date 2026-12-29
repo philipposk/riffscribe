@@ -116,12 +116,12 @@ The 70 seconds of "Summertime" from above, written for guitar in the real studio
 
 ## Which splitter
 
-MVSep Mega on Modal is the likely choice. Nothing runs there yet and nothing has been paid for. Prices are the
+MVSep Mega on Modal is the choice, and the studio uses it for "Take out one instrument". Prices are the
 providers' listed ones, except where marked as an estimate.
 
 | Option | Separates | Price | Catch |
 |---|---|---|---|
-| [MVSep Mega](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.21) on a rented server ([Modal](https://modal.com/pricing)) | 53 instruments, including voice, trumpet, sax, cello and flute | $0.04 to $0.07 for a 4-minute song (our estimate); the first $30 a month is free | We build and run it |
+| [MVSep Mega](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.21) on a rented server ([Modal](https://modal.com/pricing)) | 53 instruments, including voice, trumpet, sax, cello and flute | $0.01 to $0.02 for a 4-minute song (measured); the first $30 a month is free | We build and run it |
 | [Demucs on Replicate](https://replicate.com/ryan5453/demucs) | Voice, drums, bass, guitar, piano | About $0.0025 a run; other readings of the listing gave $0.006 and $0.008 a song | No wind or strings; says its piano is not very good |
 | [Demucs on fal.ai](https://fal.ai/models/fal-ai/demucs/llms.txt) | The same kinds of parts | About $0.17 for a 4-minute song | Far dearer for the same splitter |
 | [SAM Audio on fal.ai](https://fal.ai/models/fal-ai/sam-audio/separate) | Anything described in words | $0.40 per instrument | Some users report poor results on music |
@@ -132,7 +132,7 @@ providers' listed ones, except where marked as an estimate.
 MVSep Mega looks best for the goal and cheapest to run. The code for it is in
 [`server/splitter/`](../server/splitter/README.md), tested without a graphics card only: 30 seconds of
 sound took about 4 minutes on 4 processor cores. Another project measured 22 seconds for a 4-minute song
-[on an RTX 3070](https://github.com/Kyanitea/stem-change). Still unchecked: its speed and cost on Modal.
+[on an RTX 3070](https://github.com/Kyanitea/stem-change). On a Modal T4 a 4-minute song took 40 seconds, 96 with the start.
 
 Its licence is reported as MIT. According to
 [another project](https://github.com/amorican/mega53-coreml#license-and-training-data) the author adds
@@ -157,8 +157,8 @@ but not worth it yet: on the one real song the missing notes were already in ano
 Demucs on Replicate was the earlier recommendation, for getting the 4-part split onto iPhones. It was
 withdrawn when the goal became any instrument.
 
-Any server split means songs leave the device. Before one goes live, the "nothing is uploaded" wording
-and the privacy page must change. The plan is to offer it to signed-in people only, with a monthly cap.
+Any server split means songs leave the device. So it is for signed-in people only, with a monthly cap, the
+site says when a song is sent, and both files are deleted afterwards.
 
 ## Known faults
 
@@ -171,11 +171,8 @@ and the privacy page must change. The plan is to offer it to signed-in people on
 
 ## Next
 
-1. Run the splitter on Modal and measure its speed and cost.
-2. Try more real songs, above all ones where the wanted instrument is not the lead.
-3. Join it up in the studio: pick the part or its family, separate it, write its notes, choose the
-   instrument.
-4. Lyrics, if wanted: speech-to-text on the player's own device, as an opt-in download of
+1. Try more real songs, above all ones where the wanted instrument is not the lead.
+2. Lyrics, if wanted: speech-to-text on the player's own device, as an opt-in download of
    [about 120 to 590 MB](https://offlinetts.com/blog/browser-speech-recognition-whisper-comparison/).
    Test it on sung Greek first.
 

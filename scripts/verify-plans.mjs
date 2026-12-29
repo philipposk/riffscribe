@@ -55,4 +55,7 @@ if (cases.length === 2) {
   check("pro assistant matches", assistant[1] === PLANS.pro.assistant, `${assistant[1]} vs ${PLANS.pro.assistant}`);
 }
 
+const splits = /function public\.riffscribe_split_limit[\s\S]*?then (\d+) else (\d+) end/.exec(readFileSync("supabase/migrations/0008_splits.sql", "utf8"));
+check("instrument splits match", Number(splits?.[1]) === PLANS.free.splits && Number(splits?.[2]) === PLANS.pro.splits, `${splits?.[1]}, ${splits?.[2]}`);
+
 process.exit(failed ? 1 : 0);

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AudioLines, Ear, FileMusic, Gauge, MessageCircle, MicOff, Mic, Pencil, Target } from "lucide-react";
+import { AudioLines, Ear, FileMusic, Gauge, MessageCircle, MicOff, Mic, Pencil, Scissors, Target } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import SiteHeader, { SiteFooter } from "@/components/SiteHeader";
@@ -32,6 +32,11 @@ const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
     icon: Ear,
     title: "Hear it, read it",
     body: "Basic Pitch, Spotify\u2019s note-detection model, writes out the notes. You get notation and tablature side by side, for guitar, bass, piano, voice, strings, woodwind and brass.",
+  },
+  {
+    icon: Scissors,
+    title: "One instrument, on its own",
+    body: "Pick the trumpet, the cello, the singer or some forty others. Our server takes it out of the song, and you get its notes for the instrument you play. Needs a free account, with a monthly limit.",
   },
   {
     icon: Pencil,
@@ -79,7 +84,8 @@ export default function Home() {
         <a className="btn" href="/studio">Open your own</a>
       </div>
       <p className="mt-3 text-xs text-faint">
-        Runs in your browser. Nothing is uploaded, and no account is needed to transcribe.
+        Runs in your browser, and no account is needed to transcribe. Your song only leaves your device if you
+        ask our server to take one instrument out of it.
       </p>
 
       <div className="mt-14 grid gap-4 sm:grid-cols-3">

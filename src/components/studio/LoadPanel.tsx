@@ -57,7 +57,7 @@ export default function LoadPanel({
         <span className="text-sm">
           {file ? <b>{file.name}</b> : "Drop a song or a screen recording here — or click to pick one"}
         </span>
-        <span className="text-xs text-faint">Nothing is uploaded. The file never leaves your browser.</span>
+        <span className="text-xs text-faint">Opening a song does not upload it. It stays in your browser.</span>
         <input
           type="file" accept=".mp3,.wav,.m4a,.flac,.ogg,.aac,.mp4,.mov,audio/*,video/*" className="sr-only"
           disabled={!!busy}

@@ -402,7 +402,7 @@ export default function Assistant() {
         persona:
           "A patient studio hand for a musician learning a part by ear. Practical and brief. You press the same buttons the player would. Always reply in English.",
         knowledge:
-          "Riffscribe turns a recording into something you can practise: notation and tablature for your instrument, the song with your part removed, a pitch-preserving slow-down, and overdub recording. Everything runs in the browser; audio is never uploaded. You cannot load a song yourself — the player has to pick the file. You can list the songs they have saved; each one is a link that opens it in the studio. The studio's controls only exist while the studio page is open — on My songs, only the song list is on offer.",
+          "Riffscribe turns a recording into something you can practise: notation and tablature for your instrument, the song with your part removed, a pitch-preserving slow-down, and overdub recording. Everything runs in the browser, except \"Take out one instrument\" in step 2: for that the player's song is sent to our server, one instrument or voice is split out of it and written out for theirs, and the files are deleted afterwards. The player presses that button themselves; you cannot. You cannot load a song yourself — the player has to pick the file. You can list the songs they have saved; each one is a link that opens it in the studio. The studio's controls only exist while the studio page is open — on My songs, only the song list is on offer.",
         knowledgeUrl: "/llm.txt",
         // Browser speech only. Riffscribe has no speech-to-text route, so with
         // the default the widget would record and post the audio to one where the

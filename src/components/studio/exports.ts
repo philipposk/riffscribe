@@ -134,8 +134,8 @@ export async function exportAudio(x: AudioExport, kind: "backing" | "mix") {
   const length = audio.left.length;
 
   if (kind === "backing" && stems) {
-    // everything except the vocals, at full level, whatever the faders say
-    const keys = stemMode === "instant" ? ["other"] : ["drums", "bass", "other"];
+    // everything except the vocals (or the instrument that was taken out), at full level, whatever the faders say
+    const keys = stemMode === "ai" ? ["drums", "bass", "other"] : ["other"];
     setError(null);
     await downloadChannels(x, mixStems(stems, keys, { length }), "backing");
     return;
@@ -166,5 +166,5 @@ export async function exportTrack(x: AudioExport, id: string) {
   const part = allParts(x)[id];
   if (!part) return;
   x.setError(null);
-  await downloadChannels(x, part, id);
+  await downloadChannels(x, part, id.replace("pick:", ""));
 }

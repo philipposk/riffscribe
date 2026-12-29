@@ -105,7 +105,7 @@ const text = await GET().text();
 ok(text.includes(`${PLANS.free.songs} saved songs`) && text.includes(`${PLANS.pro.songs} saved songs`), "llm.txt states song limits from plans.ts");
 ok(text.includes(String(PLANS.free.assistant)) && text.includes(String(PLANS.pro.assistant)), "llm.txt states assistant limits from plans.ts");
 ok(/sign(ed)?[- ]in/i.test(text) && /assistant/i.test(text) && text.includes("/pricing"), "llm.txt says the assistant needs sign-in and points to /pricing");
-ok(text.includes("Audio is never uploaded"), "llm.txt keeps the audio promise");
+ok(/one exception/.test(text) && /files are deleted afterwards/.test(text.replace(/\s+/g, " ")), "llm.txt says when a song leaves the device");
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);

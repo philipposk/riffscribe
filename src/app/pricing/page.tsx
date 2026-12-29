@@ -9,15 +9,15 @@ export const metadata = { title: "Pricing — Riffscribe" };
 
 const ALWAYS = [
   "Unlimited transcription — notation and tab",
-  "Unlimited stem splitting and vocal removal",
+  "Unlimited 4-stem splitting and vocal removal",
   "Slow-down, transpose, loop, tuner, play-along",
   "Every export: MIDI, MusicXML, PDF, wav, mp3",
 ];
 
 export default function Pricing() {
   const tiers = [
-    { id: "free" as const, extra: [`Save up to ${PLANS.free.songs} songs`, `${PLANS.free.assistant} assistant requests a month`, "Share links"] },
-    { id: "pro" as const, extra: [`Save up to ${PLANS.pro.songs.toLocaleString()} songs`, `${PLANS.pro.assistant.toLocaleString()} assistant requests a month`, "Share links", "Keeps Riffscribe going"] },
+    { id: "free" as const, extra: [`Save up to ${PLANS.free.songs} songs`, `Take out one instrument, ${PLANS.free.splits} times a month`, `${PLANS.free.assistant} assistant requests a month`, "Share links"] },
+    { id: "pro" as const, extra: [`Save up to ${PLANS.pro.songs.toLocaleString()} songs`, `Take out one instrument, ${PLANS.pro.splits} times a month`, `${PLANS.pro.assistant.toLocaleString()} assistant requests a month`, "Share links", "Keeps Riffscribe going"] },
   ];
 
   return (
@@ -28,7 +28,7 @@ export default function Pricing() {
         <p className="mt-3 max-w-2xl text-white/55">
           The heavy work — listening, splitting, stretching — runs on your own machine, so it costs nothing to serve
           and is unlimited for everyone, with or without an account. Pro is for the parts that live on our side:
-          your saved songs and the assistant.
+          your saved songs, the assistant and taking single instruments out of a song.
         </p>
 
         <div className="mt-10 grid gap-4 sm:grid-cols-2">

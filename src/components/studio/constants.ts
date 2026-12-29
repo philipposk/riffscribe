@@ -2,12 +2,14 @@
 import type { Dispatch, SetStateAction } from "react";
 
 import type { PracticeEngine } from "@/lib/audio/engine";
+import { pickOf, pickedId, placeOf, type PickMode, type PickSource } from "@/lib/split/parts";
 import { playsSingleLine } from "@/lib/transcribe/voices";
 import { INSTRUMENTS, type InstrumentId, type TranscriptionSettings } from "@/lib/types";
 
 export type Busy = { label: string; value?: number } | null;
-export type StemMode = "none" | "instant" | "ai";
-export type Source = "mix" | "vocals" | "drums" | "bass" | "other";
+/** "pick:trumpet": the trumpet on its own and everything else, split on the server. */
+export type StemMode = "none" | "instant" | "ai" | PickMode;
+export type Source = "mix" | "vocals" | "drums" | "bass" | "other" | PickSource;
 
 /** A React state setter, as the panels receive them. */
 export type Setter<T> = Dispatch<SetStateAction<T>>;
@@ -34,6 +36,22 @@ export const STEM_LABEL: Record<string, { label: string; hint: string }> = {
   overdub: { label: "Your take", hint: "what you recorded" },
   guide: { label: "Your part", hint: "the transcription, played back" },
 };
+
+/** A stem's name and hint, picked instruments included. */
+export function stemLabel(source: string): { label: string; hint: string } | undefined {
+  const pick = pickOf(pickedId(source) ?? "");
+  return pick ? { label: pick.label, hint: "split out of the song" } : STEM_LABEL[source];
+}
+
+/** The rows a picked split gives: the part under its own name, and the rest of the song. */
+export function pickRows(mode: StemMode): { id: Source; label: string; hint: string }[] {
+  const pick = pickOf(pickedId(mode) ?? "");
+  if (!pick) return [];
+  return [
+    { id: placeOf(pick.id), label: pick.label, hint: "split out of the song" },
+    { id: "other", label: "Everything else", hint: `the song without: ${pick.label.toLowerCase()}` },
+  ];
+}
 
 /** Which instruments a voice split is handed to, top line first. */
 export const ENSEMBLES: Record<number, InstrumentId[]> = {
