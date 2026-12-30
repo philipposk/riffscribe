@@ -4,7 +4,6 @@ import { INSTRUMENTS, type InstrumentId } from "@/lib/types";
 import Mixer, { type MixTrack } from "../Mixer";
 import { pickedId } from "@/lib/split/parts";
 import { STEM_LABEL, pickRows, type Busy, type MixState, type Setter, type Source, type StemMode } from "./constants";
-import PickInstrument from "./PickInstrument";
 import ExportMenu, { type ExportMenuProps } from "./ExportMenu";
 
 /** Step 2: instant or AI split, the mixer, and the export menu. */
@@ -33,9 +32,6 @@ export interface SplitPanelProps {
   setInstrument: (id: InstrumentId) => void;
   /** Write one stem out as notes and go to the score. */
   writePart: (from: Source) => Promise<void>;
-  signedIn: boolean;
-  /** Split one instrument out on the server and write its notes. */
-  takeOut: (id: string) => Promise<void>;
 }
 
 /** Drums are left out: the transcriber writes pitches, and a kit has none to write. */
@@ -53,7 +49,6 @@ const writable = (mode: Exclude<StemMode, "none">) =>
 export default function SplitPanel({
   busy, runInstant, monoNote, startAiSplit, aiSplitCautionGb, setAiSplitCautionGb, runDemucs, restored, forgetSong,
   mixTracks, activeSolo, setSoloed, exportTrack, setMix, exportMenu, stemMode, instrument, setInstrument, writePart,
-  signedIn, takeOut,
 }: SplitPanelProps) {
   return (
     <section className="panel no-print mb-5 p-5">
@@ -65,7 +60,7 @@ export default function SplitPanel({
           {busy?.label.startsWith("Pulling") ? <Loader2 className="animate-spin" size={15} /> : <Scissors size={15} />}
           Instant vocal removal
         </button>
-        <button className="btn btn-primary" onClick={() => void startAiSplit()} disabled={!!busy}>
+        <button className="btn" onClick={() => void startAiSplit()} disabled={!!busy}>
           {busy && /model|Separating/i.test(busy.label) ? <Loader2 className="animate-spin" size={15} /> : <Wand2 size={15} />}
           {busy && /model|Separating/i.test(busy.label) ? "Separating…" : "AI split into 4 stems"}
         </button>
@@ -111,7 +106,6 @@ export default function SplitPanel({
         The AI split into 4 stems runs Demucs on your machine — first run pulls a ~180 MB model, then it is cached.
         Stems are kept on this device afterwards, so a song is only ever separated once.
       </p>
-      <PickInstrument {...{ busy, signedIn, stemMode, instrument, setInstrument, takeOut }} />
       {stemMode === "none" ? (
         <p className="mb-4 text-xs text-faint">
           Once the song is split, you pick a part here and get its notes for your instrument.

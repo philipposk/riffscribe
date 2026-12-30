@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { FileMusic, Loader2 } from "lucide-react";
+import { FileMusic, Loader2, Scissors } from "lucide-react";
 
 import SignIn from "@/components/SignIn";
 import { ACCOUNT_CHANGED } from "@/lib/store/account";
@@ -19,7 +19,7 @@ export interface PickInstrumentProps {
   takeOut: (id: string) => Promise<void>;
 }
 
-/** Step 2's server split. Renders nothing on a deployment that has no splitter. */
+/** The server split, straight under the song: the shortest way to one instrument's notes. Renders nothing on a deployment that has no splitter. */
 export default function PickInstrument({
   busy, signedIn, stemMode, instrument, setInstrument, takeOut,
 }: PickInstrumentProps) {
@@ -40,11 +40,13 @@ export default function PickInstrument({
   const wider = pickOf(pickOf(pickedId(stemMode) ?? "")?.family ?? "");
 
   return (
-    <div className="mb-4 rounded-lg border border-[var(--color-accent)]/30 px-3 py-3" role="group" aria-labelledby="pick-instrument">
-      <h3 id="pick-instrument" className="mb-1 text-sm font-medium">Take out one instrument and get its notes</h3>
-      <p className="mb-3 text-xs text-faint">
-        This is the one split that runs on our server: your song is sent there and deleted as soon as you have the part.
-        It works on phones too, and on mono recordings.
+    <section className="panel no-print mb-5 border-[var(--color-accent)]/40 p-5" aria-labelledby="pick-instrument">
+      <h2 id="pick-instrument" className="mb-1 flex items-center gap-2 text-lg font-medium">
+        <Scissors size={18} className="text-[var(--color-accent)]" aria-hidden /> Take out one instrument and get its notes
+      </h2>
+      <p className="mb-3 text-sm text-white/50">
+        Pick what to take out of the song and what you play. It works on phones too, and on mono recordings.
+        This one runs on our server: your song is sent there and deleted as soon as you have the part.
       </p>
       {!signedIn ? (
         <>
@@ -96,6 +98,6 @@ export default function PickInstrument({
           </p>
         </>
       )}
-    </div>
+    </section>
   );
 }

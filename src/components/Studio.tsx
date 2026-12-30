@@ -31,6 +31,7 @@ import PartsPanel from "./studio/PartsPanel";
 import PlayerBar from "./studio/PlayerBar";
 import PracticePanel from "./studio/PracticePanel";
 import RecordPanel from "./studio/RecordPanel";
+import PickInstrument from "./studio/PickInstrument";
 import SplitPanel from "./studio/SplitPanel";
 import Recipes from "./studio/Recipes";
 import StatusBanners from "./studio/StatusBanners";
@@ -80,7 +81,8 @@ import { isNativePlatform, nativeDeviceMemoryGb } from "@/lib/native";
 import {
   keepChartLink, liveSolo, readSavedSettings, settingsOnLoad, trainerStep,
 } from "@/lib/studioState";
-import { CHART_VERSION, loadChart, type Chart } from "@/lib/store/charts";
+import { CHART_VERSION, currentUser, loadChart, type Chart } from "@/lib/store/charts";
+import { failedReturn } from "@/lib/signInHelp";
 import { clipMime, parseClipLink } from "@/lib/clipLink";
 import { extractMelody, fitToRange, playsSingleLine, splitVoices, spreadSeats } from "@/lib/transcribe/voices";
 import {
@@ -109,6 +111,22 @@ function aiSplitAgreed(): boolean {
 
 function agreeToAiSplit(): void {
   try { sessionStorage.setItem(AI_SPLIT_AGREED, "1"); } catch { /* asked again next time, no harm */ }
+}
+
+/** Set once the link helper has answered in this browser. */
+const HELPER_USED = "riffscribe:link-helper";
+
+function usedHelper(): boolean {
+  try { return localStorage.getItem(HELPER_USED) === "1"; } catch { return false; }
+}
+
+function rememberHelper(): void {
+  try { localStorage.setItem(HELPER_USED, "1"); } catch { /* looked for by hand next time */ }
+}
+
+/** Go to the notes just written, once they are in the page: before that the page is still too short. */
+function showScore(): void {
+  setTimeout(() => document.getElementById("studio-score")?.scrollIntoView({ behavior: "smooth" }), 600);
 }
 
 /** What a guide render depends on: the same key means the same audio. */
@@ -472,6 +490,19 @@ export default function Studio() {
     return () => window.removeEventListener("pagehide", leave);
   }, []);
 
+  /** Back from a sign-in link or Google, but not signed in: say why, instead of nothing. */
+  useEffect(() => {
+    const { search, hash } = window.location;
+    if (!failedReturn(search, hash, false)) return;
+    void currentUser().then((u) => {
+      const why = failedReturn(search, hash, !!u);
+      if (!why) return;
+      setError(why);
+      // Said once: a reload should not say it again.
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+    });
+  }, []);
+
   // A phone that locks its screen halfway stops the work.
   useWakeLock(!!busy);
 
@@ -561,14 +592,19 @@ export default function Studio() {
     try {
       const res = await fetch(`${base}/health`, { mode: "cors", signal: AbortSignal.timeout(waitMs) });
       setHelperUp(res.ok);
+      if (res.ok) rememberHelper();
     } catch {
       setHelperUp(false);
     }
   }, []);
 
-  // Once, quietly, on arrival. "Check again" waits longer: the browser may first ask
-  // the person whether this page may reach their own computer.
-  useEffect(() => { void checkHelper(1500); }, [checkHelper]);
+  // On arrival, only for someone who has used it here: Chrome asks a visitor whether this page may
+  // reach their own computer, which would be the first thing a newcomer sees. "Look for it" waits
+  // longer, for that question to be answered.
+  useEffect(() => {
+    if (usedHelper()) void checkHelper(1500);
+    else setHelperUp(false);
+  }, [checkHelper]);
 
   /**
    * A drone note for the key of whatever is loaded. Around A3–G#4 so it sits
@@ -1210,9 +1246,7 @@ export default function Studio() {
     const set = await splitPick(id);
     if (!set || !pickOf(id)?.range) return;
     const place = placeOf(id);
-    if (await transcribeFrom(set[place], place, settings.instrument, { stem: `pick:${id}` })) {
-      document.getElementById("studio-score")?.scrollIntoView({ behavior: "smooth" });
-    }
+    if (await transcribeFrom(set[place], place, settings.instrument, { stem: `pick:${id}` })) showScore();
   }
 
   /**
@@ -1400,7 +1434,7 @@ export default function Studio() {
   /** "Which part do you want?" under the stems: write that one out and go to its notes. */
   async function writePart(from: Source) {
     setSource(from);
-    if (await runTranscribe(from)) document.getElementById("studio-score")?.scrollIntoView({ behavior: "smooth" });
+    if (await runTranscribe(from)) showScore();
   }
 
   /**
@@ -2101,7 +2135,7 @@ export default function Studio() {
             <Music2 className="text-[var(--color-accent)]" size={22} /> Riffscribe
           </h1>
           <p className="mt-1 text-sm text-white/50">
-            Song in, sheet music and tab out. Everything runs on this device.
+            Song in, sheet music and tab out.
           </p>
         </div>
         <div className="ml-auto flex items-center gap-2">
@@ -2129,6 +2163,16 @@ export default function Studio() {
 
         {/* 1 — load */}
         <LoadPanel {...{ busy, loadFile, file, wantedSong, audio, helperUp, recheckHelper: () => checkHelper(30_000), linkUrl, setLinkUrl, loadFromLink, recordTab, tabRecording, stopTab: () => finishTabRecording(linkUrl), loadDemo, log, backLink: backLink && file?.name === backLink.fileName ? backLink.href : null }} />
+
+        {audio && (
+          <PickInstrument
+            {...{ busy, takeOut }}
+            signedIn={!!signedIn}
+            stemMode={stems ? stemMode : "none"}
+            instrument={settings.instrument}
+            setInstrument={(id: InstrumentId) => patch(instrumentPatch(id))}
+          />
+        )}
 
         {audio && (
           <Recipes
@@ -2159,7 +2203,6 @@ export default function Studio() {
               mixTracks, activeSolo, setSoloed, exportTrack, setMix, exportMenu,
               stemMode: stems ? stemMode : "none", instrument: settings.instrument,
               setInstrument: (id: InstrumentId) => patch(instrumentPatch(id)), writePart,
-              signedIn: !!signedIn, takeOut,
             }} />
 
             {/* 3 — practise */}

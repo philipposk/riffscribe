@@ -68,7 +68,9 @@ function trackBlock(sheet: Sheet, o: TexOptions, withMeta: boolean): string[] {
   const stringed = !!inst.tuning?.length;
   const lines: string[] = [];
 
-  lines.push(`\\track "${escapeTex(o.trackName || inst.label)}"`);
+  // The second name goes beside the staff, where alphaTab would cut "Guitar (6-string)" at ten letters.
+  const name = o.trackName || inst.label;
+  lines.push(`\\track "${escapeTex(name)}" "${escapeTex(name.replace(/\s*\(.*$/, "").slice(0, 14))}"`);
   lines.push(`\\instrument ${o.midiProgram ?? inst.gm}`);
   if (stringed) {
     lines.push(`\\staff{score tabs}`);

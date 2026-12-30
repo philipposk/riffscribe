@@ -46,7 +46,7 @@ export default function Recipes({
           {busy ? <Loader2 className="animate-spin" size={15} aria-hidden /> : null}
           Quick (about a second)
         </button>
-        <button className="btn btn-primary" onClick={() => void replaceVoice(instrument, "clean")} disabled={!!busy}>
+        <button className="btn" onClick={() => void replaceVoice(instrument, "clean")} disabled={!!busy}>
           Clean (AI split, about 180 MB the first time, minutes)
         </button>
         {replacedBy && (

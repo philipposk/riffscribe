@@ -83,7 +83,7 @@ export default function ConsentBanner({ onChoice }: { onChoice?: (accepted: bool
     <div
       role="dialog"
       aria-label="Analytics consent"
-      className="no-print panel fixed bottom-4 left-4 z-30 max-w-sm p-4 text-sm text-white/70 shadow-xl"
+      className="no-print panel popover fixed bottom-4 left-4 z-30 w-[calc(100%-2rem)] max-w-sm p-3 text-xs text-white/70 sm:p-4 sm:text-sm shadow-xl"
     >
       <p>
         We would like to count page visits with PostHog (EU servers, no session recording). Nothing is sent unless you
