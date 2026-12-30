@@ -6,7 +6,8 @@ import { pickOf, pickedId, placeOf, type PickMode, type PickSource } from "@/lib
 import { playsSingleLine } from "@/lib/transcribe/voices";
 import { INSTRUMENTS, type InstrumentId, type TranscriptionSettings } from "@/lib/types";
 
-export type Busy = { label: string; value?: number } | null;
+/** `quicker`: a way to go on without waiting for this step, offered as a button. */
+export type Busy = { label: string; value?: number; quicker?: { label: string; go: () => void } } | null;
 /** "pick:trumpet": the trumpet on its own and everything else, split on the server. */
 export type StemMode = "none" | "instant" | "ai" | PickMode;
 export type Source = "mix" | "vocals" | "drums" | "bass" | "other" | PickSource;

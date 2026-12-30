@@ -85,7 +85,8 @@ Ten more computer-made clips are in [lead-line.md](lead-line.md).
 
 On 30 December eight real jazz solos with known notes (2,359 in all) were added. From the whole band the app
 found 1,063 of them with 74 extras; after the changes in [lead-line.md](lead-line.md) it finds 1,650 with 157
-extras. Five of the eight were used for the fitting.
+extras. Five of the eight were used for the fitting. Later that day computers got a second, slower listen with
+dettato's model in the browser: 1,986 with 124 extras, each solo scored without having been used for the fitting.
 
 ## What splitting adds
 
@@ -186,6 +187,8 @@ site says when a song is sent, and both files are deleted afterwards.
 - When the lead rests for more than about five seconds, the loudest of the band is written instead.
 - The first bar line can land one beat off ("Bar start offset" moves it), and a full band at 160 BPM can
   be read as 80.
+- The careful listen for whole bands runs on computers with four cores or more, in browsers that isolate the page
+  (Chrome, Edge, Firefox). Safari and phones still get the quick notes.
 - Printing has not been checked in Safari or on a phone.
 
 ## Next

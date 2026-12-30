@@ -37,6 +37,11 @@ export default function StatusBanners({ error, setError, busy, cancelSplitRef, c
                 Cancel
               </button>
             )}
+            {busy.quicker && (
+              <button className="btn ml-auto shrink-0 py-1 text-xs" onClick={busy.quicker.go}>
+                {busy.quicker.label}
+              </button>
+            )}
           </p>
           {busy.value != null && (
             <div className="mt-2 h-1.5 w-full overflow-hidden rounded bg-white/10">

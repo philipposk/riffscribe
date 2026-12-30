@@ -9,12 +9,14 @@
  * wins. A stretch where nothing scores well stays empty, because the lead is resting.
  *
  * With a recording, the score's weights were fitted to real jazz solos and made-up bands with known
- * notes (docs/lead-line.md). Without one, an older rule set by hand is used.
+ * notes (docs/lead-line.md). Without one, an older rule set by hand is used. Notes of the careful
+ * listen (close.ts) bring odds of their own.
  *
  * Pure and deterministic: returns new note objects and never touches the input.
  */
 import { INSTRUMENTS, type InstrumentId, type NoteEvent } from "../types";
 import { fft, hann } from "../audio/fft";
+import type { LeadNote } from "./close";
 import { cleanMonoLine } from "./monoline";
 import { restrikes } from "./restrike";
 
@@ -52,6 +54,8 @@ const WEIGHTS = {
   haunted: -0.999,
 };
 const LENIENCE = 1.25;
+/** The same for the careful listen's odds (close.ts). */
+const LENIENCE_CLOSE = 1.75;
 /** Not much weaker: within this much of its tone (natural log). */
 const TONE_NEAR = 1;
 /** "How many sound over it" stops counting here. */
@@ -165,6 +169,7 @@ function toneOf(notes: NoteEvent[], { samples, sampleRate }: LeadAudio): number[
 
 /** How much each note sounds like the lead, times how long it sounds. Below zero: leave it out. */
 function scoresOf(notes: NoteEvent[], audio: LeadAudio | null): number[] {
+  if (haveOdds(notes)) return scoresFrom(notes, notes.map((n) => n.odds), LENIENCE_CLOSE);
   const harmonics = audio ? toneOf(notes, audio) : null;
   const tone = harmonics?.map((l) => l.reduce((a, b) => a + b, 0) / l.length);
   let from = 0, to = 0;
@@ -200,14 +205,23 @@ function scoresOf(notes: NoteEvent[], audio: LeadAudio | null): number[] {
       w.ghost * ghost + w.haunted * haunted
     );
   });
-  const long = (n: NoteEvent, cap: number) => Math.min(n.durationSeconds, cap) + LENGTH_BASE;
-  if (!harmonics) return notes.map((n, i) => odds[i] * long(n, LENGTH_CAP_NO_AUDIO));
+  if (!harmonics) return notes.map((n, i) => odds[i] * countedLength(n, LENGTH_CAP_NO_AUDIO));
+  return scoresFrom(notes, odds, LENIENCE);
+}
+
+const countedLength = (n: NoteEvent, cap: number) => Math.min(n.durationSeconds, cap) + LENGTH_BASE;
+
+/** Scores out of odds: a note counts for its length, and for less outside the range the lead mostly plays. */
+function scoresFrom(notes: NoteEvent[], odds: number[], lenience: number): number[] {
   const [low, high] = rangeOf(notes, odds);
   return notes.map((n, i) => {
     const outside = Math.max(0, low - n.pitchMidi, n.pitchMidi - high) / 12;
-    return (odds[i] + LENIENCE - RANGE_COST * outside) * long(n, LENGTH_CAP);
+    return (odds[i] + lenience - RANGE_COST * outside) * countedLength(n, LENGTH_CAP);
   });
 }
+
+/** Notes of the careful listen come with odds, which beat anything worked out here. */
+const haveOdds = (notes: NoteEvent[]): notes is LeadNote[] => notes.every((n) => Number.isFinite((n as LeadNote).odds));
 
 /** The lowest and highest pitch the lead mostly plays, from the notes more likely its own than not. */
 function rangeOf(notes: NoteEvent[], odds: number[]): [number, number] {
@@ -345,7 +359,7 @@ export function singleLine(
     source: string;
     instrument: InstrumentId;
     audio?: LeadAudio | null;
-    /** The notes came from the server (src/lib/split/notes.ts): their amplitude is how sure the model was. */
+    /** The notes are dettato's, from the server (src/lib/split/notes.ts) or close.ts: their amplitude is how sure it was. */
     graded?: boolean;
   }
 ): NoteEvent[] {
