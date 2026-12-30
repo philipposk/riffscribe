@@ -84,7 +84,7 @@ With the trumpet alone, 35 notes were written on the right beat before the tempo
 Ten more computer-made clips are in [lead-line.md](lead-line.md).
 
 On 30 December eight real jazz solos with known notes (2,359 in all) were added. From the whole band the app
-found 1,063 of them with 74 extras; after the changes in [lead-line.md](lead-line.md) it finds 1,650 with 186
+found 1,063 of them with 74 extras; after the changes in [lead-line.md](lead-line.md) it finds 1,650 with 157
 extras. Five of the eight were used for the fitting.
 
 ## What splitting adds

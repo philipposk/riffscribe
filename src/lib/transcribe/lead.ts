@@ -73,6 +73,18 @@ const LEAP_FREE = 2;
 const LEAP_COST_NO_AUDIO = 0.003;
 const LEAP_FREE_NO_AUDIO = 4;
 const LEAP_FADE = 0.5;
+/**
+ * With a recording: cost of coming back in after a rest, so that one weak bass or piano note does not
+ * fill a gap in the solo. It starts at ENTRY_REST seconds of rest and is whole ENTRY_FADE later.
+ */
+const ENTRY_COST = 0.2;
+const ENTRY_REST = 0.1;
+const ENTRY_FADE = 0.3;
+/** The lead's range: all but this share of its surest notes at either end. A note costs RANGE_COST per octave outside it. */
+const RANGE_EDGE = 0.1;
+const RANGE_COST = 1;
+/** A sure note counts toward the range for its length up to this many seconds. */
+const RANGE_LENGTH = 1;
 /** Notes of one line start at least this far apart. */
 const MIN_STEP = 0.05;
 /**
@@ -156,7 +168,7 @@ function scoresOf(notes: NoteEvent[], audio: LeadAudio | null): number[] {
   const harmonics = audio ? toneOf(notes, audio) : null;
   const tone = harmonics?.map((l) => l.reduce((a, b) => a + b, 0) / l.length);
   let from = 0, to = 0;
-  return notes.map((n, i) => {
+  const odds = notes.map((n, i) => {
     while (notes[from].startTimeSeconds < n.startTimeSeconds - NEARBY / 2) from++;
     while (to < notes.length && notes[to].startTimeSeconds <= n.startTimeSeconds + NEARBY / 2) to++;
     const near = notes.slice(from, to);
@@ -164,8 +176,7 @@ function scoresOf(notes: NoteEvent[], audio: LeadAudio | null): number[] {
     const loud = strong > 0 ? n.amplitude / strong : 1;
     const height = (n.pitchMidi - quantile(near.map((x) => x.pitchMidi), 0.5)) / 12;
     if (!harmonics || !tone) {
-      const score = loud + HEIGHT_WEIGHT * height - THRESHOLD_NO_AUDIO;
-      return score * (Math.min(n.durationSeconds, LENGTH_CAP_NO_AUDIO) + LENGTH_BASE);
+      return loud + HEIGHT_WEIGHT * height - THRESHOLD_NO_AUDIO;
     }
 
     const end = n.startTimeSeconds + n.durationSeconds;
@@ -181,14 +192,35 @@ function scoresOf(notes: NoteEvent[], audio: LeadAudio | null): number[] {
       if (HAUNTED_STEPS.includes(-step)) haunted = 1;
     }
     const w = WEIGHTS;
-    const odds =
+    return (
       w.start + w.loud * loud + w.height * height + w.length * Math.log(n.durationSeconds) +
       w.tone * (tone[i] - quantile(tone.slice(from, to), STRONG)) +
       w.first * (harmonics[i][0] - tone[i]) + w.fifth * (harmonics[i][HARMONICS - 1] - tone[i]) +
       w.stronger * Math.min(stronger, OVER_CAP) + w.higher * Math.min(higher, OVER_CAP) +
-      w.ghost * ghost + w.haunted * haunted;
-    return (odds + LENIENCE) * (Math.min(n.durationSeconds, LENGTH_CAP) + LENGTH_BASE);
+      w.ghost * ghost + w.haunted * haunted
+    );
   });
+  const long = (n: NoteEvent, cap: number) => Math.min(n.durationSeconds, cap) + LENGTH_BASE;
+  if (!harmonics) return notes.map((n, i) => odds[i] * long(n, LENGTH_CAP_NO_AUDIO));
+  const [low, high] = rangeOf(notes, odds);
+  return notes.map((n, i) => {
+    const outside = Math.max(0, low - n.pitchMidi, n.pitchMidi - high) / 12;
+    return (odds[i] + LENIENCE - RANGE_COST * outside) * long(n, LENGTH_CAP);
+  });
+}
+
+/** The lowest and highest pitch the lead mostly plays, from the notes more likely its own than not. */
+function rangeOf(notes: NoteEvent[], odds: number[]): [number, number] {
+  const sure = notes
+    .map((n, i) => ({ pitch: n.pitchMidi, odds: odds[i], weight: Math.min(n.durationSeconds, RANGE_LENGTH) / (1 + Math.exp(-odds[i])) }))
+    .filter((n) => n.odds > 0)
+    .sort((a, b) => a.pitch - b.pitch);
+  const all = sure.reduce((sum, n) => sum + n.weight, 0);
+  const at = (share: number) => {
+    let sum = 0;
+    return sure.find((n) => (sum += n.weight) >= share * all)?.pitch;
+  };
+  return [at(RANGE_EDGE) ?? -Infinity, at(1 - RANGE_EDGE) ?? Infinity];
 }
 
 /** The second to sixth harmonics, in semitones above the note itself. */
@@ -272,7 +304,8 @@ export function pickLead(found: NoteEvent[], audio: LeadAudio | null = null): No
       const cut = Math.max(0, 1 - step / p.durationSeconds) * Math.max(0, score[j]);
       const rest = Math.max(0, step - p.durationSeconds);
       const leap = leapCost * Math.max(0, Math.abs(n.pitchMidi - p.pitchMidi) - leapFree) * Math.exp(-rest / LEAP_FADE);
-      const total = best[j] - cut - leap;
+      const entry = audio ? ENTRY_COST * Math.min(1, Math.max(0, rest - ENTRY_REST) / ENTRY_FADE) : 0;
+      const total = best[j] - cut - leap - entry;
       if (total > sum) { sum = total; before[i] = j; }
     }
     best[i] = sum + score[i];

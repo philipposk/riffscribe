@@ -135,6 +135,15 @@ check("quick notes of a solo stay; the scoop into a held note and the end of a h
   assert.equal(cleanMonoLine([...dying, note(1.22, 0.4, 72, 0.7)], { played: true, restruck: () => true }).length, 3);
 });
 
+check("the band's low notes do not fill the soloist's rest", () => {
+  // two phrases with a second and a half between them; the band plays on, as loud to the model
+  const phrase = (t) => [70, 72, 74, 72, 70, 69].map((p, i) => note(t + i * 0.25, 0.24, p, 0.7));
+  const solo = [...phrase(0), ...phrase(3)];
+  const under = [0.1, 0.6, 1.1, 1.8, 2.3, 3.1, 3.6, 4.1].map((t, i) => note(t, 0.35, 48 + (i % 2) * 4, 0.7));
+  const heard = play([...solo, ...under], 5, (n) => (solo.includes(n) ? 0.3 : 0.2));
+  assert.deepEqual(pitches(pickLead([...solo, ...under], heard)), pitches(solo));
+});
+
 check("the studio picks the lead from the mix and the everything-else stem", () => {
   for (const source of ["mix", "other"]) {
     for (const instrument of ["trumpet", "guitar", "piano", "cello"]) {

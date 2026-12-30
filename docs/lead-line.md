@@ -13,6 +13,11 @@ violin, guitars, piano, flute, clarinet, sax, trumpet). The clean-up afterwards 
 from a sung one (`played` in `monoline.ts`): quick notes stay, and a repeated note stays two notes when the
 sound of its own harmonics drops and comes back (`restrike.ts`). Singing is written exactly as before.
 
+Two more rules keep the band out of the soloist's rests (`ENTRY_COST`, `RANGE_COST`): coming back in after a rest
+costs a little, so one weak note alone is not worth it, and a note outside the range the lead mostly plays costs
+more the further out it is. On the eight solos they took 29 of 186 extra notes away and no right ones. Stronger
+settings started to lose right notes of low instruments.
+
 The answers for the solos are note lists from the
 [Weimar Jazz Database](https://jazzomat.hfm-weimar.de/download/download.html) (ODbL), lined up with the
 recordings by one start time and one speed each; no recording or note list is in this repo.
@@ -22,16 +27,16 @@ Right notes / notes in the answer + extra notes, then F1. A note is right with t
 
 | From the whole band | Before | Now |
 |---|---|---|
-| Just Friends, trumpet | 102/191 +9, 0.68 | 140/191 +19, 0.80 |
-| Sandu, trumpet | 88/201 +3, 0.60 | 151/201 +5, 0.85 |
-| Blue Rondo, alto sax | 162/343 +9, 0.63 | 239/343 +12, 0.81 |
-| So What, tenor sax | 149/479 +3, 0.47 | 301/479 +20, 0.75 |
-| My Ideal, tenor sax with a busy piano | 154/308 +32, 0.62 | 190/308 +77, 0.66 |
-| Summertime, first 104 s | 159/217 +24, 0.80 | 179/217 +54, 0.80 |
-| **Kept back:** Long Ago and Far Away, trumpet | 99/171 +6, 0.72 | 132/171 +11, 0.84 |
-| **Kept back:** So What, trumpet | 149/221 +5, 0.80 | 191/221 +23, 0.88 |
+| Just Friends, trumpet | 102/191 +9, 0.68 | 141/191 +12, 0.82 |
+| Sandu, trumpet | 88/201 +3, 0.60 | 150/201 +4, 0.85 |
+| Blue Rondo, alto sax | 162/343 +9, 0.63 | 239/343 +11, 0.81 |
+| So What, tenor sax | 149/479 +3, 0.47 | 298/479 +19, 0.75 |
+| My Ideal, tenor sax with a busy piano | 154/308 +32, 0.62 | 193/308 +71, 0.68 |
+| Summertime, first 104 s | 159/217 +24, 0.80 | 178/217 +49, 0.80 |
+| **Kept back:** Long Ago and Far Away, trumpet | 99/171 +6, 0.72 | 133/171 +11, 0.84 |
+| **Kept back:** So What, trumpet | 149/221 +5, 0.80 | 190/221 +10, 0.90 |
 | **Kept back:** So What, alto sax | 160/445 +7, 0.52 | 306/445 +19, 0.80 |
-| **Kept back:** Summertime, last trumpet chorus | 54/88 +28, 0.64 | 61/88 +31, 0.68 |
+| **Kept back:** Summertime, last trumpet chorus | 54/88 +28, 0.64 | 61/88 +30, 0.68 |
 
 The kept-back rows were not used for fitting; they were looked at while choosing between versions. Ten more
 made-up bands that were not fitted went from 0.83 to 0.86 on average, five others from 0.75 to 0.74.
