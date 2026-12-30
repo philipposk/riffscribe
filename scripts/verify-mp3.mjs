@@ -51,5 +51,16 @@ if (blob) {
   check("the data starts with an MPEG frame sync", head[0] === 0xff && (head[1] & 0xe0) === 0xe0);
 }
 
+// A tab in the background gets its timers once a second, then once a minute.
+{
+  const real = globalThis.setTimeout;
+  let timers = 0;
+  globalThis.setTimeout = (...a) => { timers++; return real(...a); };
+  const long = new Float32Array(44100 * 5);
+  const gentle = await mp3.encodeMp3Gently([long, long], 44100, 192);
+  globalThis.setTimeout = real;
+  check("getting a song ready to send never waits for a timer", timers === 0 && gentle.size > 0);
+}
+
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);
