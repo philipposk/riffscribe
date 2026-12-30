@@ -38,6 +38,16 @@ export interface MonoLineOptions {
    * from the result.
    */
   contour?: PitchContour | null;
+  /**
+   * The line was played, not sung: its short notes are notes. Slides and vibrato edges are left
+   * alone, much shorter notes are kept, and only a scoop up into a longer note is dropped.
+   */
+  played?: boolean;
+  /**
+   * Whether a note was started afresh, tongued or bowed again, instead of being a held note the
+   * model started twice (`restrikes`). Same-pitch neighbours are joined unless this says so.
+   */
+  restruck?: (note: NoteEvent) => boolean;
 }
 
 /** Notes starting within this of a group's first note start together. */
@@ -64,6 +74,8 @@ const VIB_INTERIOR = 0.2;
 const VIB_TURNS = 2;
 /** Notes shorter than this are blips. */
 const MIN_NOTE = 0.08;
+/** ...in a played line: fast solos have notes of 0.06 to 0.1 s. */
+const MIN_NOTE_PLAYED = 0.04;
 /** A blip this close to both neighbours leaves no hole: the previous note runs on. */
 const BLIP_GAP = 0.04;
 /**
@@ -81,6 +93,8 @@ const REPITCH_WINDOW = 0.3;
  * crest and trough of an 80-cent vibrato come out labelled two apart.
  */
 const REPITCH_FENCE = 3;
+/** The same window for a played line, where the next note is often only 0.1 s away. */
+const REPITCH_WINDOW_PLAYED = 0.1;
 /** Fewer voiced samples than this in the window: keep the model's pitch. */
 const REPITCH_MIN_SAMPLES = 3;
 /** Never move a note further than this (semitones): larger disagreements are a different note. */
@@ -109,6 +123,20 @@ const GLIDE_END_SAMPLES = 3;
 const EDGE_REACH = 0.3;
 const EDGE_MIN_SWING = 0.6;
 const EDGE_INSIDE = 0.6;
+/**
+ * A held note dying away before a rest is often started again by the model, with a dip in the
+ * sound to match. Before a rest of TAIL_REST a restart shorter than TAIL_SHARE of the note so far
+ * is that, not a repeat.
+ */
+const TAIL_SHARE = 0.4;
+const TAIL_REST = 0.05;
+/**
+ * A scoop: a note shorter than this, one semitone under the next one, touching it within
+ * SCOOP_GAP, when the next is at least SCOOP_NEXT times as long. In a run of short notes it stays.
+ */
+const SCOOP_NOTE = 0.13;
+const SCOOP_GAP = 0.04;
+const SCOOP_NEXT = 2;
 
 /** Working copy: a note plus the summed sounding time behind it, for weighted means. */
 interface Work {
@@ -118,6 +146,8 @@ interface Work {
   amp: number;
   /** Sum of the original durations folded into this note (gaps excluded). */
   weight: number;
+  /** Started afresh: never joined to the note before it. */
+  struck?: boolean;
   /** The source note's start, duration and pitch bends, while it is still one source note. */
   src?: NoteEvent;
 }
@@ -148,9 +178,11 @@ function weightedAmp(ws: Work[]): number {
 /** Step 4: same-pitch neighbours with a small gap become one note. */
 function mergeSamePitch(line: Work[]): Work[] {
   const out: Work[] = [];
-  for (const w of line) {
+  for (const [i, w] of line.entries()) {
     const prev = out[out.length - 1];
-    if (prev && prev.pitch === w.pitch && w.start - prev.end <= MERGE_GAP) {
+    const next = line[i + 1];
+    const tail = prev && w.end - w.start < TAIL_SHARE * (prev.end - prev.start) && !(next && next.start - w.end < TAIL_REST);
+    if (prev && (!w.struck || tail) && prev.pitch === w.pitch && w.start - prev.end <= MERGE_GAP) {
       const amp = weightedAmp([prev, w]);
       prev.end = Math.max(prev.end, w.end);
       prev.weight += w.weight;
@@ -168,7 +200,7 @@ function vibratoShape(line: Work[], i: number, j: number): boolean {
   for (let k = i; k <= j; k++) {
     lo = Math.min(lo, line[k].pitch);
     hi = Math.max(hi, line[k].pitch);
-    if (k > i && line[k].start - line[k - 1].end > VIB_GAP) return false;
+    if (k > i && (line[k].struck || line[k].start - line[k - 1].end > VIB_GAP)) return false;
     if (k > i && k < j && line[k].end - line[k].start > VIB_INTERIOR) return false;
   }
   return hi - lo <= VIB_SPAN;
@@ -209,6 +241,7 @@ function foldVibrato(line: Work[]): Work[] {
         pitch,
         amp: weightedAmp(run),
         weight: run.reduce((a, w) => a + w.weight, 0),
+        struck: run[0].struck,
       });
       i = j + 1;
     } else {
@@ -220,11 +253,11 @@ function foldVibrato(line: Work[]): Work[] {
 }
 
 /** Step 7: drop blips; a blip tucked between two notes hands its time to the note before it. */
-function dropBlips(line: Work[]): Work[] {
+function dropBlips(line: Work[], shortest: number): Work[] {
   const out: Work[] = [];
   for (let i = 0; i < line.length; i++) {
     const w = line[i];
-    if (w.end - w.start >= MIN_NOTE) {
+    if (w.end - w.start >= shortest) {
       out.push({ ...w });
       continue;
     }
@@ -297,11 +330,11 @@ const medianOf = (sorted: number[]) => {
  * neighbour REPITCH_FENCE or more semitones away: that is a different note,
  * not the other half of a wobble.
  */
-function repitch(line: Work[], s: Samples): Work[] {
+function repitch(line: Work[], s: Samples, window: number): Work[] {
   return line.map((w, i) => {
     const dur = w.end - w.start;
     const mid = (w.start + w.end) / 2;
-    const half = Math.max((REPITCH_SHARE * dur) / 2, REPITCH_WINDOW / 2);
+    const half = Math.max((REPITCH_SHARE * dur) / 2, window / 2);
     const prev = line[i - 1], next = line[i + 1];
     let a = mid - half, b = mid + half;
     if (prev && Math.abs(prev.pitch - w.pitch) >= REPITCH_FENCE) a = Math.max(a, Math.min(w.start, mid - (REPITCH_SHARE * dur) / 2));
@@ -398,6 +431,17 @@ function dropGlides(line: Work[], s: Samples | null): Work[] {
   return out;
 }
 
+/** Step 6 for a played line: the scoop up into a longer note goes. */
+function dropScoops(line: Work[]): Work[] {
+  return line.filter((w, i) => {
+    const next = line[i + 1], dur = w.end - w.start;
+    return !(
+      next && dur < SCOOP_NOTE && next.pitch - w.pitch === 1 &&
+      next.start - w.end <= SCOOP_GAP && next.end - next.start >= SCOOP_NEXT * dur
+    );
+  });
+}
+
 /** Steps 1-3: one note per onset group, and no note sounding over the next one. */
 function pickOneAtATime(notes: NoteEvent[], strategy: "strongest" | "highest"): Work[] {
   const sorted = notes
@@ -451,16 +495,21 @@ function pickOneAtATime(notes: NoteEvent[], strategy: "strongest" | "highest"): 
 export function cleanMonoLine(notes: NoteEvent[], o: MonoLineOptions = {}): NoteEvent[] {
   const strategy = o.strategy ?? "strongest";
   let line = pickOneAtATime(notes, strategy);
+  if (o.restruck) for (const w of line) w.struck = !!w.src && o.restruck(w.src);
   const found = o.contour ? contourSamples(o.contour) : bendSamples(line);
   const samples = found && found.t.length ? found : null;
-  if (samples) line = repitch(line, samples);
+  if (samples) line = repitch(line, samples, o.played ? REPITCH_WINDOW_PLAYED : REPITCH_WINDOW);
   line = mergeSamePitch(line);
   line = foldVibrato(line);
   line = mergeSamePitch(line);
-  if (samples) line = absorbVibratoEdges(line, samples);
-  line = dropGlides(line, samples);
-  line = mergeSamePitch(line);
-  line = dropBlips(line);
+  if (o.played) {
+    line = dropScoops(dropBlips(line, MIN_NOTE_PLAYED));
+  } else {
+    if (samples) line = absorbVibratoEdges(line, samples);
+    line = dropGlides(line, samples);
+    line = mergeSamePitch(line);
+    line = dropBlips(line, MIN_NOTE);
+  }
 
   // step 8: sorted, nothing overlapping, nothing empty
   line.sort((a, b) => a.start - b.start);

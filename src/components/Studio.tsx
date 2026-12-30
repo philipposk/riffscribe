@@ -70,7 +70,7 @@ import {
   type TranscribeFullOptions,
 } from "@/lib/transcribe/basicPitch";
 import { trackContour } from "@/lib/transcribe/contour";
-import { playsAlone, singleLine, withoutOvertones } from "@/lib/transcribe/lead";
+import { LINE_NOTE_FRAMES, isPlainLine, playsAlone, singleLine, withoutOvertones } from "@/lib/transcribe/lead";
 import { placeInRegister } from "@/lib/transcribe/register";
 import { slotTimeline, type Sheet } from "@/lib/transcribe/quantize";
 import { barsToLoop, barsToRange, chartInWindow, markTake, summarise, takeSpan, type TakeReport } from "@/lib/transcribe/compare";
@@ -1439,8 +1439,11 @@ export default function Studio() {
     // Whether a picked singer or horn is written as one line goes by how it played, not by the
     // instrument it is written for: a trumpet written for guitar is not chords.
     const mayBeLine = opts.monophonic === undefined && !!picked && oneNoteAtATime(picked);
+    // A played line keeps notes that are too quick to trust in chords.
+    const quick = (mono || mayBeLine) && !isPlainLine(sourceName, instrumentId);
+    const shortest = quick ? Math.min(settings.minNoteLength, LINE_NOTE_FRAMES) : settings.minNoteLength;
     const variant =
-      `${split}:${sourceName}:${instrumentId}:${settings.onsetThreshold}:${settings.frameThreshold}:${settings.minNoteLength}` +
+      `${split}:${sourceName}:${instrumentId}:${settings.onsetThreshold}:${settings.frameThreshold}:${shortest}` +
       `:v2:${voice ? "voice" : "inst"}`;
     const detect: TranscribeFullOptions = voice
       ? {
@@ -1456,7 +1459,7 @@ export default function Studio() {
       : {
           onsetThreshold: settings.onsetThreshold,
           frameThreshold: settings.frameThreshold,
-          minNoteLength: settings.minNoteLength,
+          minNoteLength: shortest,
           minMidi: heard?.[0] ?? inst.range[0],
           maxMidi: heard?.[1] ?? inst.range[1],
           wantPeaks: mono || mayBeLine,
@@ -1486,6 +1489,10 @@ export default function Studio() {
         if (playsAlone(played)) {
           mono = true;
           found = played;
+        } else if (!mono) {
+          // It played chords after all: back to the notes long enough for those (a frame is 256 samples at 22.05 kHz).
+          const least = ((settings.minNoteLength - 1) * 256) / 22050;
+          found = found.filter((n) => n.durationSeconds >= least);
         }
       }
 

@@ -5,41 +5,73 @@
  * with the piano, guitar and bass mixed in. `cleanMonoLine` decides note by note, which lets any
  * chord that starts under a held lead note cut that note off. This looks at the whole song
  * instead: every note gets a score for how much it sounds like the lead (loud to the model, strong
- * harmonics in the recording, on top of its surroundings), and the chain of notes with the best
- * total wins. A stretch where nothing scores well stays empty, because the lead is resting.
+ * harmonics in the recording, little sounding over it), and the chain of notes with the best total
+ * wins. A stretch where nothing scores well stays empty, because the lead is resting.
  *
- * The weights were set on eleven clips, one of them a real jazz quartet recording
- * (docs/lead-line.md).
+ * With a recording, the score's weights were fitted to real jazz solos and made-up bands with known
+ * notes (docs/lead-line.md). Without one, an older rule set by hand is used.
  *
  * Pure and deterministic: returns new note objects and never touches the input.
  */
 import { INSTRUMENTS, type InstrumentId, type NoteEvent } from "../types";
 import { fft, hann } from "../audio/fft";
 import { cleanMonoLine } from "./monoline";
+import { restrikes } from "./restrike";
 
 export interface LeadAudio {
   samples: Float32Array;
   sampleRate: number;
 }
 
-/** A note scores above zero when its loudness, tone and height together beat this. */
-const THRESHOLD = 0.6;
-/** The same, when there is no recording to read the tone from. */
+/** Without a recording: a note scores above zero when its loudness and height together beat this. */
 const THRESHOLD_NO_AUDIO = 0.7;
-/** Score per natural-log unit of harmonic strength, against the strongest notes nearby. */
-const TONE_WEIGHT = 0.3;
-/** Score per octave above the middle of the notes nearby. */
+/** ...and the score per octave above the middle of the notes nearby. */
 const HEIGHT_WEIGHT = 0.2;
+/**
+ * With a recording: how each thing about a note moves the odds that the lead played it, from a
+ * logistic regression. A note scores above zero when the sum beats -LENIENCE.
+ */
+const WEIGHTS = {
+  start: -1.797,
+  /** The model's loudness, as a share of the strongest notes nearby. */
+  loud: 4.381,
+  /** Mean harmonic strength (natural log), against the strongest notes nearby. */
+  tone: 0.595,
+  /** The first and the fifth harmonic, against that mean. */
+  first: -0.593,
+  fifth: 0.239,
+  /** Octaves above the middle of the notes nearby. */
+  height: 0.67,
+  /** Natural log of the seconds it lasts. */
+  length: -0.248,
+  /** How many stronger-toned notes sound over it, and how many higher ones not much weaker in tone. */
+  stronger: -0.814,
+  higher: -1.447,
+  /** On a harmonic of a note about as loud, and under a note on one of its own harmonics. */
+  ghost: -0.745,
+  haunted: -0.999,
+};
+const LENIENCE = 1.25;
+/** Not much weaker: within this much of its tone (natural log). */
+const TONE_NEAR = 1;
+/** "How many sound over it" stops counting here. */
+const OVER_CAP = 3;
+const GHOST_STEPS = [12, 19, 24, 28];
+const HAUNTED_STEPS = [12, 19, 24];
+const GHOST_LOUD = 0.8;
 /** "Nearby" is this long, centred on the note, so a quiet verse is not measured against a loud chorus. */
 const NEARBY = 10;
 /** The strongest notes nearby: this quantile of them. */
 const STRONG = 0.9;
 /** A note's score counts for its length up to this, plus LENGTH_BASE so short notes count too. */
-const LENGTH_CAP = 0.5;
+const LENGTH_CAP = 0.2;
+const LENGTH_CAP_NO_AUDIO = 0.5;
 const LENGTH_BASE = 0.1;
 /** Cost per semitone of a leap beyond LEAP_FREE, fading over LEAP_FADE seconds of rest. */
-const LEAP_COST = 0.003;
-const LEAP_FREE = 4;
+const LEAP_COST = 0.06;
+const LEAP_FREE = 2;
+const LEAP_COST_NO_AUDIO = 0.003;
+const LEAP_FREE_NO_AUDIO = 4;
 const LEAP_FADE = 0.5;
 /** Notes of one line start at least this far apart. */
 const MIN_STEP = 0.05;
@@ -69,11 +101,11 @@ const quantile = (values: number[], q: number) => {
 };
 
 /**
- * How strongly each note's first harmonics sound in the recording: their mean log level, 0 for the
+ * How strongly each of a note's first harmonics sounds in the recording: natural log, 0 for the
  * loudest. A piano or bass note under a horn is weak in the upper ones even when the model is sure
- * of it.
+ * of it. Null when the recording is silent.
  */
-function toneOf(notes: NoteEvent[], { samples, sampleRate }: LeadAudio): number[] {
+function toneOf(notes: NoteEvent[], { samples, sampleRate }: LeadAudio): number[][] | null {
   // the window that holds about 93 ms, a power of two at any rate
   const size = 2 ** Math.round(Math.log2(sampleRate * 0.093));
   const hop = size / 4;
@@ -115,27 +147,47 @@ function toneOf(notes: NoteEvent[], { samples, sampleRate }: LeadAudio): number[
   }
 
   const loudest = quantile(levels.map((l) => Math.max(...l)), STRONG);
-  if (!(loudest > 0)) return notes.map(() => 0);
-  return levels.map((l) => l.reduce((sum, v) => sum + Math.log(v / loudest + TONE_FLOOR), 0) / HARMONICS);
+  if (!(loudest > 0)) return null;
+  return levels.map((l) => Array.from(l, (v) => Math.log(v / loudest + TONE_FLOOR)));
 }
 
 /** How much each note sounds like the lead, times how long it sounds. Below zero: leave it out. */
 function scoresOf(notes: NoteEvent[], audio: LeadAudio | null): number[] {
-  const tone = audio ? toneOf(notes, audio) : null;
-  const threshold = tone ? THRESHOLD : THRESHOLD_NO_AUDIO;
+  const harmonics = audio ? toneOf(notes, audio) : null;
+  const tone = harmonics?.map((l) => l.reduce((a, b) => a + b, 0) / l.length);
   let from = 0, to = 0;
   return notes.map((n, i) => {
     while (notes[from].startTimeSeconds < n.startTimeSeconds - NEARBY / 2) from++;
     while (to < notes.length && notes[to].startTimeSeconds <= n.startTimeSeconds + NEARBY / 2) to++;
     const near = notes.slice(from, to);
-    const loud = quantile(near.map((x) => x.amplitude), STRONG);
-    const middle = quantile(near.map((x) => x.pitchMidi), 0.5);
-    const score =
-      (loud > 0 ? n.amplitude / loud : 1) +
-      (tone ? TONE_WEIGHT * (tone[i] - quantile(tone.slice(from, to), STRONG)) : 0) +
-      (HEIGHT_WEIGHT * (n.pitchMidi - middle)) / 12 -
-      threshold;
-    return score * (Math.min(n.durationSeconds, LENGTH_CAP) + LENGTH_BASE);
+    const strong = quantile(near.map((x) => x.amplitude), STRONG);
+    const loud = strong > 0 ? n.amplitude / strong : 1;
+    const height = (n.pitchMidi - quantile(near.map((x) => x.pitchMidi), 0.5)) / 12;
+    if (!harmonics || !tone) {
+      const score = loud + HEIGHT_WEIGHT * height - THRESHOLD_NO_AUDIO;
+      return score * (Math.min(n.durationSeconds, LENGTH_CAP_NO_AUDIO) + LENGTH_BASE);
+    }
+
+    const end = n.startTimeSeconds + n.durationSeconds;
+    let stronger = 0, higher = 0, ghost = 0, haunted = 0;
+    for (let k = from; k < to; k++) {
+      const m = notes[k];
+      const shared = Math.min(end, m.startTimeSeconds + m.durationSeconds) - Math.max(n.startTimeSeconds, m.startTimeSeconds);
+      if (k === i || shared <= 0) continue;
+      const step = n.pitchMidi - m.pitchMidi;
+      if (tone[k] > tone[i]) stronger += shared / n.durationSeconds;
+      if (step < 0 && tone[k] > tone[i] - TONE_NEAR) higher += shared / n.durationSeconds;
+      if (GHOST_STEPS.includes(step) && m.amplitude > GHOST_LOUD * n.amplitude) ghost = 1;
+      if (HAUNTED_STEPS.includes(-step)) haunted = 1;
+    }
+    const w = WEIGHTS;
+    const odds =
+      w.start + w.loud * loud + w.height * height + w.length * Math.log(n.durationSeconds) +
+      w.tone * (tone[i] - quantile(tone.slice(from, to), STRONG)) +
+      w.first * (harmonics[i][0] - tone[i]) + w.fifth * (harmonics[i][HARMONICS - 1] - tone[i]) +
+      w.stronger * Math.min(stronger, OVER_CAP) + w.higher * Math.min(higher, OVER_CAP) +
+      w.ghost * ghost + w.haunted * haunted;
+    return (odds + LENIENCE) * (Math.min(n.durationSeconds, LENGTH_CAP) + LENGTH_BASE);
   });
 }
 
@@ -200,6 +252,7 @@ export function pickLead(found: NoteEvent[], audio: LeadAudio | null = null): No
   if (!notes.length || playsAlone(notes)) return notes.map((n) => ({ ...n }));
 
   const score = scoresOf(notes, audio);
+  const leapCost = audio ? LEAP_COST : LEAP_COST_NO_AUDIO, leapFree = audio ? LEAP_FREE : LEAP_FREE_NO_AUDIO;
   // best[i]: the best total of a line that ends on note i; before[i]: the note it follows, or -1
   const best = new Array<number>(notes.length);
   const before = new Array<number>(notes.length).fill(-1);
@@ -218,7 +271,7 @@ export function pickLead(found: NoteEvent[], audio: LeadAudio | null = null): No
       // starting n here cuts p short, so p only earns the share of it that sounds
       const cut = Math.max(0, 1 - step / p.durationSeconds) * Math.max(0, score[j]);
       const rest = Math.max(0, step - p.durationSeconds);
-      const leap = LEAP_COST * Math.max(0, Math.abs(n.pitchMidi - p.pitchMidi) - LEAP_FREE) * Math.exp(-rest / LEAP_FADE);
+      const leap = leapCost * Math.max(0, Math.abs(n.pitchMidi - p.pitchMidi) - leapFree) * Math.exp(-rest / LEAP_FADE);
       const total = best[j] - cut - leap;
       if (total > sum) { sum = total; before[i] = j; }
     }
@@ -238,6 +291,13 @@ export function pickLead(found: NoteEvent[], audio: LeadAudio | null = null): No
 /** Basses play under everyone else, so "the lead" is never what is wanted for them. */
 const playsBass = (id: InstrumentId) => INSTRUMENTS[id].range[1] <= INSTRUMENTS.bass.range[1];
 
+/** True when a single line needs no lead picked: a vocal or bass stem holds one line, and a bass part follows the bass. */
+export const isPlainLine = (source: string, instrument: InstrumentId): boolean =>
+  source === "vocals" || source === "bass" || playsBass(instrument);
+
+/** The shortest note listened for in a played line, in model frames (about 80 ms): solos are quicker than the default for chords. */
+export const LINE_NOTE_FRAMES = 7;
+
 /**
  * What the studio writes for a part that plays one note at a time. From a whole band (the mix, or
  * the "everything else" stem) that is the lead line. A vocal or bass stem holds one line already,
@@ -247,6 +307,7 @@ export function singleLine(
   notes: NoteEvent[],
   from: { source: string; instrument: InstrumentId; audio?: LeadAudio | null }
 ): NoteEvent[] {
-  const oneLine = from.source === "vocals" || from.source === "bass" || playsBass(from.instrument);
-  return cleanMonoLine(oneLine ? notes : pickLead(notes, from.audio ?? null));
+  if (isPlainLine(from.source, from.instrument)) return cleanMonoLine(notes);
+  const line = pickLead(notes, from.audio ?? null);
+  return cleanMonoLine(line, { played: true, restruck: from.audio ? restrikes(from.audio) : undefined });
 }

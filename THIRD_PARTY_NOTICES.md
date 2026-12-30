@@ -79,6 +79,12 @@ The harness borrows two things from `jamesondh/chimera-vocal-synth`
 None of its synthesis engine, its AudioWorklet or its Rust build is part of Riffscribe, and none of
 its audio data. (Its own evaluation set, CSD, is CC BY-NC-SA 4.0 and is not used here.)
 
+### Weimar Jazz Database
+
+The ten weights in `src/lib/transcribe/lead.ts` were fitted with note lists from the Weimar Jazz Database
+(Jazzomat Research Project, https://jazzomat.hfm-weimar.de), Open Database License 1.0. Contains information
+from the Weimar Jazz Database, which is made available under the ODbL. No part of the database is in this repo.
+
 ## lamejs and the LGPL
 
 `lamejs` is a JavaScript port of LAME, licensed LGPL-3.0. Riffscribe uses it unmodified through the
