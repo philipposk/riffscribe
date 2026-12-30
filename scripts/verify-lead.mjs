@@ -10,6 +10,7 @@ import { registerTsLoader } from "./eval-cello/lib/ts-loader.mjs";
 registerTsLoader();
 const { pickLead, playsAlone, singleLine, withoutOvertones } = await import("../src/lib/transcribe/lead.ts");
 const { cleanMonoLine } = await import("../src/lib/transcribe/monoline.ts");
+const { restrikes } = await import("../src/lib/transcribe/restrike.ts");
 
 const SR = 22050;
 const note = (startTimeSeconds, durationSeconds, pitchMidi, amplitude) => ({ startTimeSeconds, durationSeconds, pitchMidi, amplitude });
@@ -110,6 +111,28 @@ check("real notes above a line stay, and a section is not one line", () => {
   assert.deepEqual(withoutOvertones(kept), kept);
   const section = melody.flatMap((n) => [n, { ...n, pitchMidi: n.pitchMidi - 4 }]);
   assert.equal(playsAlone(withoutOvertones(section)), false);
+});
+
+check("a note played again stays two notes, and a held one the model started twice is one", () => {
+  // the model hears the same thing both times; only the first recording has a gap at 0.5 s
+  const twice = [note(0, 0.49, 70, 0.7), note(0.5, 0.5, 70, 0.7)];
+  const line = (sound) => singleLine(twice, { source: "pick:wind", instrument: "trumpet", audio: play(sound, 1.2, () => 0.2) });
+  assert.deepEqual(pitches(line([note(0, 0.46, 70, 1), note(0.5, 0.5, 70, 1)])), [70, 70]);
+  assert.deepEqual(pitches(line([note(0, 1, 70, 1)])), [70]);
+  const restruck = restrikes(play([note(0, 0.46, 70, 1), note(0.5, 0.5, 70, 1)], 1.2, () => 0.2));
+  assert.equal(restruck(twice[1]), true);
+  assert.equal(restruck({ ...twice[1], durationSeconds: 0.08 }), false, "too short to tell");
+});
+
+check("quick notes of a solo stay; the scoop into a held note and the end of a held note do not", () => {
+  const run = [70, 71, 73, 74, 76, 77].map((p, i) => note(i * 0.07, 0.065, p, 0.7));
+  const from = { source: "pick:wind", instrument: "trumpet" };
+  assert.deepEqual(pitches(singleLine(run, from)), pitches(run));
+  assert.ok(cleanMonoLine(run).length < run.length, "a sung line still loses its slides");
+  assert.deepEqual(pitches(singleLine([note(0, 0.1, 69, 0.6), note(0.1, 0.8, 70, 0.7)], from)), [70]);
+  const dying = [note(0, 1, 70, 0.7), note(1.01, 0.2, 70, 0.6)];
+  assert.equal(cleanMonoLine(dying, { played: true, restruck: () => true }).length, 1);
+  assert.equal(cleanMonoLine([...dying, note(1.22, 0.4, 72, 0.7)], { played: true, restruck: () => true }).length, 3);
 });
 
 check("the studio picks the lead from the mix and the everything-else stem", () => {

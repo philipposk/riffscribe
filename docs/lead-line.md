@@ -4,7 +4,51 @@
 a one-note-at-a-time part is written from the mix or from the "everything else" stem. Vocal and bass
 stems, bass parts and instruments recorded alone skip it and only get `cleanMonoLine`.
 
-Measured on eleven clips of 45 to 70 seconds: one real recording (a jazz quartet, trumpet lead,
+## How it decides
+
+Every note gets odds that the lead played it, and the chain of notes with the best total wins. Since 30 December
+2026 the odds come from ten weights (`WEIGHTS`) fitted by logistic regression to notes with known answers: five
+real jazz solos, the first chorus pair of the "Summertime" recording and ten made-up bands (trombone, cello,
+violin, guitars, piano, flute, clarinet, sax, trumpet). The clean-up afterwards treats a played line differently
+from a sung one (`played` in `monoline.ts`): quick notes stay, and a repeated note stays two notes when the
+sound of its own harmonics drops and comes back (`restrike.ts`). Singing is written exactly as before.
+
+The answers for the solos are note lists from the
+[Weimar Jazz Database](https://jazzomat.hfm-weimar.de/download/download.html) (ODbL), lined up with the
+recordings by one start time and one speed each; no recording or note list is in this repo.
+
+Right notes / notes in the answer + extra notes, then F1. A note is right with the same pitch and a start within
+0.12 s. "Before" is the code of 29 December.
+
+| From the whole band | Before | Now |
+|---|---|---|
+| Just Friends, trumpet | 102/191 +9, 0.68 | 140/191 +19, 0.80 |
+| Sandu, trumpet | 88/201 +3, 0.60 | 151/201 +5, 0.85 |
+| Blue Rondo, alto sax | 162/343 +9, 0.63 | 239/343 +12, 0.81 |
+| So What, tenor sax | 149/479 +3, 0.47 | 301/479 +20, 0.75 |
+| My Ideal, tenor sax with a busy piano | 154/308 +32, 0.62 | 190/308 +77, 0.66 |
+| Summertime, first 104 s | 159/217 +24, 0.80 | 179/217 +54, 0.80 |
+| **Kept back:** Long Ago and Far Away, trumpet | 99/171 +6, 0.72 | 132/171 +11, 0.84 |
+| **Kept back:** So What, trumpet | 149/221 +5, 0.80 | 191/221 +23, 0.88 |
+| **Kept back:** So What, alto sax | 160/445 +7, 0.52 | 306/445 +19, 0.80 |
+| **Kept back:** Summertime, last trumpet chorus | 54/88 +28, 0.64 | 61/88 +31, 0.68 |
+
+The kept-back rows were not used for fitting; they were looked at while choosing between versions. Ten more
+made-up bands that were not fitted went from 0.83 to 0.86 on average, five others from 0.75 to 0.74.
+
+| After splitting out "wind" | Before | Now |
+|---|---|---|
+| Just Friends | 145/191 +9, 0.84 | 165/191 +10, 0.90 |
+| Sandu | 111/201 +3, 0.71 | 163/201 +8, 0.88 |
+| Summertime, first 70 s (mono) | 112/139 +11, 0.86 | 122/139 +22, 0.86 |
+| Summertime, last trumpet chorus | 61/88 +21, 0.72 | 68/88 +23, 0.76 |
+
+On a slow, free tune such as Summertime it now finds more notes but also writes more extras. About a third of
+those are the right note more than 0.12 s from where the sheet puts it.
+
+## The first version, by hand
+
+The older rule is still used when there is no recording to listen to. Measured on eleven clips of 45 to 70 seconds: one real recording (a jazz quartet, trumpet lead,
 graded against a published transcription) and ten computer-made ones with a known answer. Cells are
 right notes found / notes in the answer + extra notes, then F1. A note is right with the same pitch
 and a start within 0.12 s. "Loudest" and "highest" are the two older rules in `cleanMonoLine`.
