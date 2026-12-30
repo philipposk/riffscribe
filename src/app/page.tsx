@@ -69,23 +69,23 @@ export default function Home() {
   return (
     <>
     <SiteHeader />
-    <main className="mx-auto max-w-5xl px-5 py-12 sm:px-8">
+    <main className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-12">
       <p className="mb-4 text-xs uppercase tracking-[0.2em] text-[var(--color-accent)]">Riffscribe</p>
-      <h1 className="max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
-        Learn any part by ear.
+      <h1 className="max-w-3xl text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">
+        Take one instrument out of a song, and get its notes.
       </h1>
-      <p className="mt-5 max-w-2xl text-lg text-white/60">
-        Take the singer out, and let your cello — or guitar, or sax — play the line while you
-        learn it. Free.{BILLING_LIVE ? ` Pro ${PLANS.pro.price} for more saved songs.` : " Pro is coming soon."}
+      <p className="mt-4 max-w-2xl text-base text-white/60 sm:mt-5 sm:text-lg">
+        Pick the trumpet, the singer, the bass. Riffscribe writes that part out for the instrument
+        you play, and slows it down while you learn it. Free.{BILLING_LIVE ? ` Pro ${PLANS.pro.price} for more saved songs.` : " Pro is coming soon."}
       </p>
 
-      <div className="mt-8 flex flex-wrap gap-3">
+      <div className="mt-6 flex flex-wrap gap-3 sm:mt-8">
         <a className="btn btn-primary" href="/studio?demo=1">Try the demo song</a>
         <a className="btn" href="/studio">Open your own</a>
       </div>
       <p className="mt-3 text-xs text-faint">
-        Runs in your browser, and no account is needed to transcribe. Your song only leaves your device if you
-        ask our server to take one instrument out of it.
+        Bring an mp3, another sound file or a screen recording. Taking one instrument out needs a free account and
+        sends the song to our server, which deletes it afterwards. Everything else runs in your browser, with no account.
       </p>
 
       <div className="mt-14 grid gap-4 sm:grid-cols-3">

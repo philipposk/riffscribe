@@ -152,7 +152,7 @@ export default function LoadPanel({
               onClick={() => void recheckHelper()}
               disabled={!!busy}
             >
-              Running the Riffscribe link helper on this computer? Look for it again
+              Running the Riffscribe link helper on this computer? Look for it
             </button>
           )}
         </div>

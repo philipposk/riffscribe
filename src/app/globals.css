@@ -50,6 +50,11 @@ body {
   border-radius: 1rem;
 }
 
+/* Lies over other text, so nothing may show through. */
+.panel.popover {
+  background: var(--color-panel);
+}
+
 .btn {
   display: inline-flex;
   align-items: center;

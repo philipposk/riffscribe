@@ -86,7 +86,7 @@ export default function AccountMenu({ newTab = false }: { newTab?: boolean }) {
       )}
 
       {open && (
-        <div className="panel absolute right-0 z-50 mt-2 w-[min(18rem,calc(100vw-2rem))] p-4 shadow-2xl">
+        <div className="panel popover absolute right-0 z-50 mt-2 w-[min(18rem,calc(100vw-2rem))] p-4 shadow-2xl">
           {user ? (
             <>
               <p className="truncate text-sm">{user.email}</p>
@@ -126,7 +126,7 @@ export default function AccountMenu({ newTab = false }: { newTab?: boolean }) {
             </>
           ) : (
             <>
-              <p className="mb-3 text-sm text-white/60">Save your songs and share them. Transcribing needs no account.</p>
+              <p className="mb-3 text-sm text-white/60">Free. For taking one instrument out of a song, and for saving and sharing your songs.</p>
               <SignIn stacked />
             </>
           )}

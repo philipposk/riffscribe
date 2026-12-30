@@ -124,6 +124,12 @@ export async function signInWithEmail(email: string): Promise<void> {
   if (error) throw error;
 }
 
+/** The code in that same email. Unlike the link, it works in any browser and on any device. */
+export async function signInWithCode(email: string, token: string): Promise<void> {
+  const { error } = await db().auth.verifyOtp({ email, token, type: "email" });
+  if (error) throw error;
+}
+
 export async function signOut(): Promise<void> {
   await db().auth.signOut({ scope: "local" });
 }
