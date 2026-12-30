@@ -75,6 +75,42 @@ the first three by about 0.02 either way. On 13 single wind and brass lines from
 378 right with 4 extra, Basic Pitch 374 with 25. On guitar chords from GuitarSet it is worse (F1 0.57 against
 0.72), so only the "Wind and brass" group uses it.
 
+## The careful listen, for whole bands
+
+On a computer (`canListenClosely` in `closeListen.ts`: a cross-origin isolated page, four cores or more, not a phone)
+a single line from the full mix is read by dettato's transcriber in the browser instead of Basic Pitch. A small
+layer of our own on top says how likely each note is the lead's, and those odds replace `WEIGHTS`. The song stays on the machine;
+the model is one 24 MB file, fetched once. The player can press "Use the quick notes" instead of waiting, and gets the
+Basic Pitch line when it fails. Recordings of one instrument alone, moved sliders and every other source skip it.
+
+The layer is a logistic regression on the network's inner state (368 numbers per frame and key), averaged where
+the note starts and over the whole note, fitted on 10 real passages and 28 made-up bands (`scripts/lead-model/`).
+Each row below was scored with a layer that saw neither that recording nor another part of it; `LENIENCE_CLOSE`, the size of
+the layer and the rest of the settings were chosen looking at these same rows.
+
+| From the whole band | Basic Pitch, as above | Careful listen |
+|---|---|---|
+| Just Friends, trumpet | 141/191 +12, 0.82 | 168/191 +21, 0.88 |
+| Sandu, trumpet | 150/201 +4, 0.85 | 179/201 +7, 0.93 |
+| Blue Rondo, alto sax | 239/343 +11, 0.81 | 282/343 +17, 0.88 |
+| So What, tenor sax | 298/479 +19, 0.75 | 408/479 +11, 0.91 |
+| My Ideal, tenor sax with a busy piano | 193/308 +71, 0.68 | 220/308 +43, 0.77 |
+| Summertime, first 104 s | 178/217 +49, 0.80 | 190/217 +35, 0.86 |
+| Long Ago and Far Away, trumpet (never fitted, in any version) | 133/171 +11, 0.84 | 148/171 +5, 0.91 |
+| So What, trumpet | 190/221 +10, 0.90 | 199/221 +4, 0.94 |
+| So What, alto sax | 306/445 +19, 0.80 | 382/445 +16, 0.91 |
+| Summertime, last trumpet chorus | 61/88 +30, 0.68 | 65/88 +31, 0.71 |
+| **All ten, 2,664 notes** | **1,889 +236, 0.79** | **2,241 +190, 0.88** |
+
+On the made-up bands, each scored by a layer that never heard its lead instrument, it is as good as the hand-made
+features on dettato's notes (0.96, 0.95 and 0.93 for the three groups, against 0.95, 0.94 and 0.92). The layer in the app was
+fitted on everything but Long Ago and Far Away.
+
+Things that did not help: adding the hand-made features to the inner state, half-overlapping windows (twice the
+time, the same notes), and mixing whole-band notes into a split-out part (788 +130 became 758 +80, the same F1).
+
+Time for 50 s of music on four cores of a small cloud machine, in Chromium: about 70 s, on top of Basic Pitch.
+
 ## The first version, by hand
 
 The older rule is still used when there is no recording to listen to. Measured on eleven clips of 45 to 70 seconds: one real recording (a jazz quartet, trumpet lead,

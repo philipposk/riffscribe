@@ -89,8 +89,13 @@ from the Weimar Jazz Database, which is made available under the ODbL. No part o
 
 `server/splitter/notes.py` runs the transcriber of dettato (Nathan Mills, KobiMusic,
 https://github.com/kobimusic/dettato), code and weights under the Apache License 2.0. It is installed on the
-splitter's server and is not part of this repo. Its other models, some of them trained on non-commercial
-recordings, are not used.
+splitter's server.
+
+`public/models/lead/dettato-lead-1.onnx` holds the same transcriber's weights, changed: turned into the ONNX
+format, most of them rounded to 8 bits, and with one layer of our own added that gives the odds that a note
+is the lead instrument's. `scripts/lead-model/` made it. The license text is in `public/models/lead/LICENSE`.
+
+dettato's other models, some of them trained on non-commercial recordings, are not used.
 
 ## lamejs and the LGPL
 

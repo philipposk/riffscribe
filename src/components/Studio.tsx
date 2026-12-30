@@ -71,6 +71,8 @@ import {
   type TranscribeFullOptions,
 } from "@/lib/transcribe/basicPitch";
 import { trackContour } from "@/lib/transcribe/contour";
+import { CLOSE_RATE, type LeadNote } from "@/lib/transcribe/close";
+import { CLOSE_MODEL, canListenClosely, listenClosely, thisDevice, timeLeft } from "@/lib/transcribe/closeListen";
 import { LINE_NOTE_FRAMES, isPlainLine, playsAlone, singleLine, withoutOvertones } from "@/lib/transcribe/lead";
 import { placeInRegister } from "@/lib/transcribe/register";
 import { slotTimeline, type Sheet } from "@/lib/transcribe/quantize";
@@ -1538,6 +1540,18 @@ export default function Studio() {
           graded = true;
         }
       }
+      // Out of a whole band the lead is picked far better by the careful listen, on a computer that can run it.
+      if (
+        sourceName === "mix" && mono && quick && untouched && canListenClosely(thisDevice()) &&
+        !playsAlone(withoutOvertones(found))
+      ) {
+        const close = await listenForLead(channels, store, current);
+        if (!current()) return null;
+        if (close?.length) {
+          found = close;
+          graded = true;
+        }
+      }
       if (mayBeLine) {
         const played = withoutOvertones(found);
         if (playsAlone(played)) {
@@ -1604,6 +1618,37 @@ export default function Studio() {
       return null;
     } finally {
       if (current()) setBusy(null);
+    }
+  }
+
+  /**
+   * The careful listen (transcribe/close.ts) over a whole band. Null when the player would rather have
+   * the quick notes, or when it did not work: the caller has those already.
+   */
+  async function listenForLead(channels: Channels, store: string | null, current: () => boolean): Promise<LeadNote[] | null> {
+    const kept = store ? await getScore<LeadNote[]>(store, CLOSE_MODEL) : null;
+    if (kept || !current()) return kept;
+    const stop = new AbortController();
+    const quicker = { label: "Use the quick notes", go: () => stop.abort(new Error("quick notes wanted")) };
+    try {
+      setBusy({ label: "Listening closely for the lead…", quicker });
+      const audio = await toModelInput(channelsToAudioBuffer([channels.left, channels.right], DEMUCS_SAMPLE_RATE), CLOSE_RATE);
+      const notes = await listenClosely(audio, stop.signal, (step) => {
+        if (!current()) return stop.abort(new Error("another song was loaded"));
+        if (step.type === "download") {
+          setBusy({
+            label: `Fetching the listening model (one time) ${(step.loaded / 1e6).toFixed(0)} MB`,
+            value: step.total ? step.loaded / step.total : undefined,
+            quicker,
+          });
+        } else if (step.type === "preparing") setBusy({ label: "Listening closely for the lead…", value: 0, quicker });
+        else setBusy({ label: `Listening closely for the lead… ${timeLeft(step.left)}`, value: step.done / step.of, quicker });
+      });
+      if (store && current()) void putScore(store, CLOSE_MODEL, notes);
+      return notes;
+    } catch (e) {
+      if (!stop.signal.aborted) console.warn("careful listen:", e);
+      return null;
     }
   }
 

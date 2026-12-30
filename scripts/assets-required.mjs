@@ -7,6 +7,7 @@ import { join } from "node:path";
 export const REQUIRED_ASSETS = [
   "models/basic-pitch/model.json",
   "models/basic-pitch/group1-shard1of1.bin",
+  "models/lead/dettato-lead-1.onnx",
   "ort/ort-wasm-simd-threaded.jsep.wasm",
   "ort/ort-wasm-simd-threaded.jsep.mjs",
   "ort/ort-wasm-simd-threaded.wasm",

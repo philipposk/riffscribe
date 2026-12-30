@@ -24,10 +24,10 @@ export async function transcriptionBackend(): Promise<string> {
   return "";
 }
 
-/** Down-mix + resample any AudioBuffer to the mono 22.05 kHz the model expects. */
-export async function toModelInput(buffer: AudioBuffer): Promise<Float32Array> {
-  const frames = Math.max(1, Math.round((buffer.duration * BASIC_PITCH_SAMPLE_RATE)));
-  const ctx = new OfflineAudioContext(1, frames, BASIC_PITCH_SAMPLE_RATE);
+/** Down-mix + resample any AudioBuffer to the mono rate a model expects: 22.05 kHz for Basic Pitch. */
+export async function toModelInput(buffer: AudioBuffer, rate = BASIC_PITCH_SAMPLE_RATE): Promise<Float32Array> {
+  const frames = Math.max(1, Math.round((buffer.duration * rate)));
+  const ctx = new OfflineAudioContext(1, frames, rate);
   const src = ctx.createBufferSource();
   src.buffer = buffer;
   src.connect(ctx.destination);
