@@ -51,6 +51,30 @@ made-up bands that were not fitted went from 0.83 to 0.86 on average, five other
 On a slow, free tune such as Summertime it now finds more notes but also writes more extras. About a third of
 those are the right note more than 0.12 s from where the sheet puts it.
 
+## Notes from the server, for wind and brass
+
+When a horn or woodwind is taken out on the server, the same graphics card also writes its notes with the
+transcriber of [dettato](https://github.com/kobimusic/dettato) (Apache-2.0, 15.3 million parameters;
+`server/splitter/notes.py`). The studio uses them when one instrument plays one note at a time and the
+sensitivity sliders are where they started. Otherwise, and when no notes come, it listens for itself as before.
+
+Its loudness value says how sure it was. Above 0.7 (`SURE`) a quick note is kept as a note of its own instead of
+being taken for a scoop, a wobble or the note before it. That brought back 11 right notes and no extra ones.
+
+Seven passages after splitting, 1,048 notes. The first four were used to choose `SURE`, the other three were not.
+
+| | Right | Extra | F1 | F1, three kept back |
+|---|---|---|---|---|
+| Basic Pitch in the studio | 875 | 102 | 0.864 | 0.859 |
+| dettato on the server | 916 | 98 | 0.889 | 0.871 |
+| MuScriptor medium, told the instrument (weights not for commercial use) | 918 | 100 | 0.889 | 0.876 |
+| YourMT3+, any instrument name | 755 | 235 | 0.741 | 0.758 |
+
+With this few songs the last digits mean little: resampling the songs moves the difference between any two of
+the first three by about 0.02 either way. On 13 single wind and brass lines from ChoraleBricks (392 notes) dettato gets
+378 right with 4 extra, Basic Pitch 374 with 25. On guitar chords from GuitarSet it is worse (F1 0.57 against
+0.72), so only the "Wind and brass" group uses it.
+
 ## The first version, by hand
 
 The older rule is still used when there is no recording to listen to. Measured on eleven clips of 45 to 70 seconds: one real recording (a jazz quartet, trumpet lead,
