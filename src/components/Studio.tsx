@@ -253,6 +253,8 @@ export default function Studio() {
   const guideCache = useRef(new Map<string, { key: string; audio: unknown; track: GuideTrack }>());
   /** The source stem's loudness while the singer sings, per part written from a voice: the guide's level. */
   const targetRmsRef = useRef(new Map<string, number>());
+  /** The server's notes for a part it took out, by the part's left channel. */
+  const heardRef = useRef(new WeakMap<Float32Array, NoteEvent[]>());
   const partSeq = useRef(0);
 
   const [helpOpen, setHelpOpen] = useState(false);
@@ -1214,7 +1216,13 @@ export default function Studio() {
       if (!part || !rest) {
         const stop = new AbortController();
         cancelSplitRef.current = () => stop.abort(new Error(SPLIT_PAUSED));
-        ({ part, rest } = await splitPart(audio, id, stop.signal, (step) => { if (current()) setBusy(step); }));
+        const got = await splitPart(audio, id, stop.signal, (step) => { if (current()) setBusy(step); });
+        ({ part, rest } = got);
+        if (got.notes) {
+          heardRef.current.set(part.left, got.notes);
+          const store = workKey();
+          if (store && current()) void putScore(store, `${mode}:heard`, got.notes);
+        }
         accountChanged();
         if (cacheKey) void putStems(cacheKey, file!.name, { part, rest }, DEMUCS_SAMPLE_RATE, mode);
       }
@@ -1518,6 +1526,18 @@ export default function Studio() {
         }
       }
       if (!current() || !found) return null;
+      // The server's own notes for a horn are better, as long as one horn played and nobody has moved the sliders.
+      let graded = false;
+      const untouched = (["onsetThreshold", "frameThreshold", "minNoteLength"] as const).every((k) => settings[k] === DEFAULT_SETTINGS[k]);
+      if (picked?.group === "Wind and brass" && quick && untouched) {
+        const sent = heardRef.current.get(channels.left) ?? (store ? await getScore<NoteEvent[]>(store, `${split}:heard`) : null);
+        if (!current()) return null;
+        const inRange = sent?.filter((n) => n.pitchMidi >= picked.range![0] && n.pitchMidi <= picked.range![1]);
+        if (inRange?.length && playsAlone(withoutOvertones(inRange))) {
+          found = inRange;
+          graded = true;
+        }
+      }
       if (mayBeLine) {
         const played = withoutOvertones(found);
         if (playsAlone(played)) {
@@ -1543,6 +1563,7 @@ export default function Studio() {
           source: sourceName,
           instrument: instrumentId,
           audio: { samples: down, sampleRate: DEMUCS_SAMPLE_RATE },
+          graded,
         });
         const duration = channels.left.length / DEMUCS_SAMPLE_RATE;
         contour = peaks && notes.length ? trackContour(peaks, notes, duration) : null;

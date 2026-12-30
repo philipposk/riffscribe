@@ -12,7 +12,8 @@ export type Reply = { status: number; body: Record<string, unknown> };
 /** The two web addresses of server/splitter/app.py. */
 export interface Splitter {
   start(job: { source_url: string; target_url: string; instrument: string }): Promise<{ id: string }>;
-  status(id: string): Promise<{ state: "done" | "working" | "failed" }>;
+  /** `notes`: what a wind or brass part plays (src/lib/split/notes.ts); missing for the rest. */
+  status(id: string): Promise<{ state: "done" | "working" | "failed"; notes?: unknown }>;
 }
 
 export interface SplitDeps {
@@ -143,12 +144,13 @@ export async function check(deps: SplitDeps, userId: string, id: string): Promis
   if (!row) return NOT_FOUND;
   if (row.state === "failed" || row.state === "stopped") return FAILED;
   if (row.state === "new") return { status: 200, body: { state: "new" } };
+  let said: Awaited<ReturnType<Splitter["status"]>> | null = null;
+  if (row.job_id) {
+    // Not being able to ask is not an answer: the next question may get through.
+    try { said = await deps.splitter.status(row.job_id); } catch { /* still working, as far as we know */ }
+  }
   if (row.state === "working") {
-    let state: "done" | "working" | "failed" = "working";
-    if (row.job_id) {
-      // Not being able to ask is not an answer: the next question may get through.
-      try { state = (await deps.splitter.status(row.job_id)).state; } catch { /* still working, as far as we know */ }
-    }
+    let state = said?.state ?? "working";
     if (state === "working" && (deps.now ?? Date.now)() - Date.parse(row.created_at) > STUCK_MS) state = "failed";
     if (state === "working") return { status: 200, body: { state } };
     if (state === "failed") {
@@ -160,7 +162,7 @@ export async function check(deps: SplitDeps, userId: string, id: string): Promis
   }
   const { data, error } = await deps.db.storage.from(BUCKET).createSignedUrl(partOf(id), PART_LINK_SECONDS);
   if (error || !data) return { status: 410, body: { error: "That part has already been deleted. Split the song again." } };
-  return { status: 200, body: { state: "done", url: data.signedUrl } };
+  return { status: 200, body: { state: "done", url: data.signedUrl, ...(said?.notes ? { notes: said.notes } : {}) } };
 }
 
 /** The player has the part, or changed their mind: delete both files now. */

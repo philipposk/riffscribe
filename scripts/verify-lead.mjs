@@ -144,6 +144,14 @@ check("the band's low notes do not fill the soloist's rest", () => {
   assert.deepEqual(pitches(pickLead([...solo, ...under], heard)), pitches(solo));
 });
 
+check("a quick note the server was sure of is not taken for a scoop or joined to the one before", () => {
+  const run = (sure) => [note(0, 0.3, 67, 0.9), note(0.3, 0.1, 71, sure), note(0.4, 0.3, 72, 0.9), note(0.71, 0.1, 72, sure), note(0.82, 0.4, 74, 0.9)];
+  const write = (sure, graded) => singleLine(run(sure), { source: "pick:trumpet", instrument: "guitar", graded }).map((n) => n.pitchMidi);
+  assert.deepEqual(write(0.9, true), [67, 71, 72, 72, 74]);
+  assert.deepEqual(write(0.5, true), [67, 72, 74]);
+  assert.deepEqual(write(0.9, false), [67, 72, 74], "the studio's own loudness says nothing of the kind");
+});
+
 check("the studio picks the lead from the mix and the everything-else stem", () => {
   for (const source of ["mix", "other"]) {
     for (const instrument of ["trumpet", "guitar", "piano", "cello"]) {

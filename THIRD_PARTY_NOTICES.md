@@ -85,6 +85,13 @@ The ten weights in `src/lib/transcribe/lead.ts` were fitted with note lists from
 (Jazzomat Research Project, https://jazzomat.hfm-weimar.de), Open Database License 1.0. Contains information
 from the Weimar Jazz Database, which is made available under the ODbL. No part of the database is in this repo.
 
+### dettato
+
+`server/splitter/notes.py` runs the transcriber of dettato (Nathan Mills, KobiMusic,
+https://github.com/kobimusic/dettato), code and weights under the Apache License 2.0. It is installed on the
+splitter's server and is not part of this repo. Its other models, some of them trained on non-commercial
+recordings, are not used.
+
 ## lamejs and the LGPL
 
 `lamejs` is a JavaScript port of LAME, licensed LGPL-3.0. Riffscribe uses it unmodified through the

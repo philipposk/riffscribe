@@ -7,7 +7,8 @@ It uses [MVSep Mega 53](https://github.com/ZFTurbo/Music-Source-Separation-Train
 an open model that knows 53 instruments, and keeps only the part of it that the wanted instrument needs.
 
 - `separate.py`: the splitting itself. Works on a graphics card or, slowly, without one.
-- `try_local.py`: runs it on this machine.
+- `notes.py`: writes the notes of a wind or brass part with dettato's transcriber, on the same card.
+- `try_local.py`: runs the splitting on this machine.
 - `app.py`: the same on [Modal](https://modal.com), behind two web addresses, `start` and `status`.
 
 ## What keeps the bill down
@@ -35,6 +36,8 @@ From the browser to a private Supabase bucket in the EU, to this machine in the 
 FLAC. The app deletes both files once the player has the part, and an hourly sweep deletes what a closed page
 left behind. Modal itself is given links, not sound.
 
-The model's author gives the weights under MIT and, according to
+dettato's code and the transcriber's weights are Apache-2.0; its instrument-naming and drum parts are not used.
+
+The splitting model's author gives the weights under MIT and, according to
 [another project](https://github.com/amorican/mega53-coreml#license-and-training-data), says they don't
 own all the music it learned from, so commercial use is at our own risk.

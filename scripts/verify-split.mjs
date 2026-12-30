@@ -8,12 +8,13 @@
  */
 import { readFileSync } from "node:fs";
 
-let parts, flow, align, mp3;
+let parts, flow, align, mp3, sent;
 try {
   parts = await import("../src/lib/split/parts.ts");
   flow = await import("../src/lib/split/flow.ts");
   align = await import("../src/lib/split/align.ts");
   mp3 = await import("../src/lib/audio/mp3.ts");
+  sent = await import("../src/lib/split/notes.ts");
 } catch (e) {
   console.log(e);
   console.log("run with: node --experimental-strip-types scripts/verify-split.mjs");
@@ -101,7 +102,7 @@ function world({ start = { id: "S" }, startError = null, jobs = {}, startFails =
     },
     splitter: {
       start: async (job) => { if (startFails) throw new Error("no answer"); w.started.push(job); return { id: "J" }; },
-      status: async (id) => { const s = w.jobs[id]; if (s instanceof Error) throw s; return { state: s ?? "working" }; },
+      status: async (id) => { const s = w.jobs[id]; if (s instanceof Error) throw s; return { state: s ?? "working", ...(s === "done" && w.notes ? { notes: w.notes } : {}) }; },
     },
   };
   w.begin = async (instrument = "trumpet") => {
@@ -127,7 +128,11 @@ function world({ start = { id: "S" }, startError = null, jobs = {}, startFails =
   w.jobs.J = "done"; w.files.add("S/part.flac");
   const c = await flow.check(w.deps, "me", "S");
   check("done gives a link to the part", c.body.state === "done" && c.body.url === "get:S/part.flac" && w.rows[0].state === "done", c);
-  check("asking again gives it again", (await flow.check(w.deps, "me", "S")).body.state === "done");
+  check("a part without notes says nothing of them", !("notes" in c.body));
+  w.notes = [[1, 0.5, 60, 0.9]];
+  check("asking again gives it again, with its notes", (({ body }) => body.state === "done" && body.notes === w.notes)(await flow.check(w.deps, "me", "S")));
+  w.jobs.J = new Error("offline");
+  check("the part still arrives when the splitter can't be asked for them", (({ body }) => body.url === "get:S/part.flac" && !("notes" in body))(await flow.check(w.deps, "me", "S")));
   const f = await flow.finish(w.deps, "me", "S");
   check("having the part deletes both files and still counts", f.body.deleted === true && w.files.size === 0 && w.rows[0].state === "done", w.rows);
   check("a deleted part is said to be gone", (await flow.check(w.deps, "me", "S")).status === 410);
@@ -184,6 +189,17 @@ for (const [why, status] of [["busy", 409], ["limit", 429], ["full", 503]]) {
   w.unremovable = false;
   check("after that it deletes what was left behind, once",
     (await flow.sweep(w.deps)).body.swept === 1 && w.files.size === 0 && w.rows[0].state === "failed" && (await flow.sweep(w.deps)).body.swept === 0);
+}
+
+/* ------------------------------------------------------------- the notes */
+
+{
+  const wind = readFileSync("server/splitter/notes.py", "utf8").match(/WIND = \{([^}]*)\}/)[1].match(/[a-z-]+/g);
+  check("the splitter writes notes for exactly the winds and brass",
+    JSON.stringify([...wind].sort()) === JSON.stringify(PICKS.filter((p) => p.group === "Wind and brass").map((p) => p.id).sort()), wind);
+  const got = sent.heardNotes([[1.025, 0.5, 60, 0.9], [0.01, 0.1, 62, 0.4], [0.001, 0.01, 64, 0.4], ["x", 1, 60, 1], null], 0.025);
+  check("notes move back to where the song has them", got.length === 2 && Math.abs(got[0].startTimeSeconds - 1) < 1e-9 && Math.abs(got[0].durationSeconds - 0.5) < 1e-9 && got[0].amplitude === 0.9 && got[1].startTimeSeconds === 0 && Math.abs(got[1].durationSeconds - 0.085) < 1e-9, got);
+  check("no notes, or nonsense, is no notes", sent.heardNotes(undefined, 0) === null && sent.heardNotes("no", 0) === null);
 }
 
 /* ------------------------------------------------------------- the sound */

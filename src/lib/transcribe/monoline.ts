@@ -48,6 +48,8 @@ export interface MonoLineOptions {
    * model started twice (`restrikes`). Same-pitch neighbours are joined unless this says so.
    */
   restruck?: (note: NoteEvent) => boolean;
+  /** Whether the model was sure this is a note of its own: it is not joined, folded into vibrato or taken for a scoop. */
+  sure?: (note: NoteEvent) => boolean;
 }
 
 /** Notes starting within this of a group's first note start together. */
@@ -148,6 +150,8 @@ interface Work {
   weight: number;
   /** Started afresh: never joined to the note before it. */
   struck?: boolean;
+  /** The model was sure of it: never taken for a scoop. */
+  sure?: boolean;
   /** The source note's start, duration and pitch bends, while it is still one source note. */
   src?: NoteEvent;
 }
@@ -436,7 +440,7 @@ function dropScoops(line: Work[]): Work[] {
   return line.filter((w, i) => {
     const next = line[i + 1], dur = w.end - w.start;
     return !(
-      next && dur < SCOOP_NOTE && next.pitch - w.pitch === 1 &&
+      next && !w.sure && dur < SCOOP_NOTE && next.pitch - w.pitch === 1 &&
       next.start - w.end <= SCOOP_GAP && next.end - next.start >= SCOOP_NEXT * dur
     );
   });
@@ -495,7 +499,10 @@ function pickOneAtATime(notes: NoteEvent[], strategy: "strongest" | "highest"): 
 export function cleanMonoLine(notes: NoteEvent[], o: MonoLineOptions = {}): NoteEvent[] {
   const strategy = o.strategy ?? "strongest";
   let line = pickOneAtATime(notes, strategy);
-  if (o.restruck) for (const w of line) w.struck = !!w.src && o.restruck(w.src);
+  for (const w of line) {
+    w.sure = !!w.src && !!o.sure?.(w.src);
+    w.struck = w.sure || (!!w.src && !!o.restruck?.(w.src));
+  }
   const found = o.contour ? contourSamples(o.contour) : bendSamples(line);
   const samples = found && found.t.length ? found : null;
   if (samples) line = repitch(line, samples, o.played ? REPITCH_WINDOW_PLAYED : REPITCH_WINDOW);

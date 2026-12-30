@@ -328,6 +328,9 @@ const playsBass = (id: InstrumentId) => INSTRUMENTS[id].range[1] <= INSTRUMENTS.
 export const isPlainLine = (source: string, instrument: InstrumentId): boolean =>
   source === "vocals" || source === "bass" || playsBass(instrument);
 
+/** From this up, dettato's word that a quick note is one of its own is taken (docs/lead-line.md). */
+const SURE = 0.7;
+
 /** The shortest note listened for in a played line, in model frames (about 80 ms): solos are quicker than the default for chords. */
 export const LINE_NOTE_FRAMES = 7;
 
@@ -338,9 +341,19 @@ export const LINE_NOTE_FRAMES = 7;
  */
 export function singleLine(
   notes: NoteEvent[],
-  from: { source: string; instrument: InstrumentId; audio?: LeadAudio | null }
+  from: {
+    source: string;
+    instrument: InstrumentId;
+    audio?: LeadAudio | null;
+    /** The notes came from the server (src/lib/split/notes.ts): their amplitude is how sure the model was. */
+    graded?: boolean;
+  }
 ): NoteEvent[] {
   if (isPlainLine(from.source, from.instrument)) return cleanMonoLine(notes);
   const line = pickLead(notes, from.audio ?? null);
-  return cleanMonoLine(line, { played: true, restruck: from.audio ? restrikes(from.audio) : undefined });
+  return cleanMonoLine(line, {
+    played: true,
+    restruck: from.audio ? restrikes(from.audio) : undefined,
+    sure: from.graded ? (n) => n.amplitude > SURE : undefined,
+  });
 }

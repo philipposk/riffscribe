@@ -22,8 +22,9 @@ const endpoints = app.match(/@modal\.fastapi_endpoint\([^)]*\)/g) ?? [];
 assert.equal(endpoints.length, 2, "start and status");
 for (const e of endpoints) assert.match(e, /requires_proxy_auth=True/, `needs a token: ${e}`);
 
-assert.equal((app.match(/"[0-9a-f]{64}"/g) ?? []).length, 2, "settings and weights are pinned by checksum");
+assert.equal((app.match(/"[0-9a-f]{64}"/g) ?? []).length, 4, "both models' settings and weights are pinned by checksum");
 assert.match(app, /sha256sum -c/, "and checked");
-assert.match(app, /CODE_COMMIT = "[0-9a-f]{40}"/, "the model's code is pinned");
+assert.equal((app.match(/^(CODE|NOTES)_COMMIT = "[0-9a-f]{40}"$/gm) ?? []).length, 2, "both models' code is pinned");
+assert.match(app, /except Exception as e:\n\s+print\("no notes:"/, "a part still arrives when its notes can't be written");
 
 console.log("verify-splitter: ok");

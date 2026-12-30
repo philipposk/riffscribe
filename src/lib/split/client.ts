@@ -7,6 +7,8 @@ import { supabase } from "../supabase/client";
 import { encodeMp3Gently, MP3_DELAY } from "../audio/mp3";
 import { alignPart, withoutPart, type Track } from "./align";
 import { BUCKET } from "./flow";
+import { heardNotes } from "./notes";
+import type { NoteEvent } from "../types";
 
 const RATE = 44100;
 const KBPS = 192;
@@ -59,7 +61,7 @@ export async function splitPart(
   instrument: string,
   signal: AbortSignal,
   onStep: (step: { label: string; value?: number }) => void
-): Promise<{ part: Track; rest: Track }> {
+): Promise<{ part: Track; rest: Track; notes: NoteEvent[] | null }> {
   const store = supabase()?.storage;
   if (!store) throw new SplitRefused("Sign in to split out an instrument.");
   onStep({ label: "Getting the song ready to send…", value: 0 });
@@ -84,7 +86,7 @@ export async function splitPart(
     for (;;) {
       onStep({ label: "Separating on our server… usually one to two minutes. Keep this page open." });
       await pause(ASK_EVERY_MS, signal);
-      let now: { state: string; url?: string; error?: string };
+      let now: { state: string; url?: string; notes?: unknown; error?: string };
       try {
         now = await api(`/api/split/${id}`, "GET", undefined, signal);
         missed = 0;
@@ -105,7 +107,7 @@ export async function splitPart(
           MP3_DELAY,
           song.left.length
         );
-        return { part, rest: withoutPart(song, part) };
+        return { part, rest: withoutPart(song, part), notes: heardNotes(now.notes, MP3_DELAY / RATE) };
       }
       if (Date.now() - began > GIVE_UP_MS) throw new SplitRefused("The split took too long, so it was stopped. Try again later.");
     }
