@@ -85,7 +85,11 @@ export default function ScoreView({
         },
         display: { scale: zoom, layoutMode: "page", staveProfile: "default" },
         // no player: we drive the highlight ourselves — see the file comment
-        player: { playerMode: 0, enableCursor: false, enableUserInteraction: true },
+        player: {
+          playerMode: 0, enableCursor: false, enableUserInteraction: true,
+          // else it scrolls the whole page to its own first beat as soon as it has drawn the score
+          scrollMode: 0,
+        },
       });
       instance.error.on((e: unknown) => {
         setError(e instanceof Error ? e.message : "could not render this score");
