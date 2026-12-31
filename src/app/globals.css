@@ -133,7 +133,9 @@ input[type="text"] {
     background: #fff;
     color: #000;
   }
-  .no-print {
+  .no-print,
+  /* the assistant's button, which its own script adds to the page */
+  #page-assistant-root {
     display: none !important;
   }
   /* only the score prints: no dark page or panel behind it */
@@ -161,7 +163,16 @@ input[type="text"] {
     /* the score is engraved to the screen's width; ScoreView works out what fits the paper */
     zoom: var(--print-fit, 1);
   }
-  .at-wrap svg {
+  /* alphaTab pins each line of music at a fixed height on the page, and a browser cuts a pinned box
+     in two at the end of the paper. In the normal flow a line that does not fit moves to the next page. */
+  .at-surface {
+    height: auto !important;
+  }
+  .at-surface > div {
+    position: relative !important;
+    top: 0 !important;
+    left: 0 !important;
+    display: block !important;
     break-inside: avoid;
   }
 }
