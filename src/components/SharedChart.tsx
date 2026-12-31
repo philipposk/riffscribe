@@ -3,13 +3,17 @@
  * A chart someone shared, engraved through exactly the same path the studio
  * uses — so what a player reads here is what the sender was looking at.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileMusic, Loader2, Printer } from "lucide-react";
 
+import ChartPlayer from "./ChartPlayer";
 import ScoreView from "./ScoreView";
+import SignIn from "./SignIn";
 import { savingConfigured } from "@/lib/supabase/client";
 import { loadChart, type Chart } from "@/lib/store/charts";
+import { useAccount } from "@/lib/store/account";
 import { engraveParts, partsToTex } from "@/lib/transcribe/engrave";
+import { slotTimeline } from "@/lib/transcribe/quantize";
 import { INSTRUMENTS } from "@/lib/types";
 
 /** Where the studio looks for a chart handed over from this page. */
@@ -21,6 +25,12 @@ export default function SharedChart({ id }: { id: string }) {
   const [chart, setChart] = useState<Chart | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [time, setTime] = useState(0);
+  /** The score starts to follow once the notes have been played, and is laid out in full until then. */
+  const [follow, setFollow] = useState(false);
+  const startFollowing = useCallback(() => setFollow(true), []);
+  const { user, ready } = useAccount();
+  const userId = user?.id;
 
   useEffect(() => {
     if (!savingConfigured) {
@@ -28,18 +38,27 @@ export default function SharedChart({ id }: { id: string }) {
       setLoading(false);
       return;
     }
+    let gone = false;
+    const nothing = "That link does not open anything — it may have been unshared or deleted.";
     loadChart(id)
       .then((c) => {
-        if (!c) setError("That link does not open anything — it may have been unshared or deleted.");
-        else setChart(c);
+        if (gone) return;
+        if (c) setChart(c);
+        setError(c ? null : nothing);
       })
-      .catch(() => setError("That link does not open anything — it may have been unshared or deleted."))
-      .finally(() => setLoading(false));
-  }, [id]);
+      .catch(() => { if (!gone) setError(nothing); })
+      .finally(() => { if (!gone) setLoading(false); });
+    return () => { gone = true; };
+    // again after signing in: the chart may be one's own, and not shared
+  }, [id, userId]);
 
-  const tex = useMemo(() => {
-    if (!chart) return "";
-    return partsToTex(engraveParts(chart.parts, chart.settings), chart.settings, chart.title);
+  const { tex, timeline } = useMemo(() => {
+    if (!chart) return { tex: "", timeline: [] };
+    const sheets = engraveParts(chart.parts, chart.settings);
+    return {
+      tex: partsToTex(sheets, chart.settings, chart.title),
+      timeline: sheets[0] ? slotTimeline(sheets[0].sheet, chart.settings.offsetSeconds) : [],
+    };
   }, [chart]);
 
   if (loading) {
@@ -57,6 +76,12 @@ export default function SharedChart({ id }: { id: string }) {
       <main className="mx-auto max-w-5xl px-5 py-16">
         <h1 className="mb-3 text-2xl font-medium">Nothing here</h1>
         <p className="mb-6 text-white/55">{error}</p>
+        {savingConfigured && ready && !user && (
+          <section className="panel mb-6 max-w-xl p-5">
+            <p className="mb-4 text-sm text-white/55">If it is one of your own songs, sign in to open it.</p>
+            <SignIn />
+          </section>
+        )}
         <a className="btn" href="/studio">Open the studio</a>
       </main>
     );
@@ -67,7 +92,7 @@ export default function SharedChart({ id }: { id: string }) {
   return (
     <main className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
       <p className="no-print mb-2 text-xs uppercase tracking-[0.2em] text-[var(--color-accent)]">
-        A shared chart
+        A saved chart
       </p>
       <h1 className="text-3xl font-semibold tracking-tight">{chart.title}</h1>
       <p className="mt-2 text-sm text-white/50">
@@ -79,7 +104,7 @@ export default function SharedChart({ id }: { id: string }) {
 
       <div className="no-print mt-5 flex flex-wrap gap-2">
         <button
-          className="btn btn-primary"
+          className="btn"
           onClick={() => {
             // Hand it to the studio through session storage rather than the URL:
             // a chart is kilobytes of notes, not something to put in a query string.
@@ -99,9 +124,13 @@ export default function SharedChart({ id }: { id: string }) {
       </div>
 
       <p className="no-print mt-3 text-xs text-faint">
-        The notes travelled; the recording did not. To play along, open this in the studio and load
-        your own copy of the song — it never leaves your machine.
+        Riffscribe plays the written notes itself; the recording did not travel. To play along with that,
+        open this in the studio and load your own copy of the song — it never leaves your machine.
       </p>
+
+      {chart.parts.some((p) => p.notes.length > 0) && (
+        <ChartPlayer parts={chart.parts} onTime={setTime} onStart={startFollowing} />
+      )}
 
       {chart.sections.length > 0 && (
         <p className="no-print mt-3 text-xs text-faint">
@@ -110,7 +139,7 @@ export default function SharedChart({ id }: { id: string }) {
       )}
 
       <div className="mt-6">
-        <ScoreView tex={tex} zoom={1} playAlong={false} timeSeconds={0} timeline={[]} />
+        <ScoreView tex={tex} zoom={1} playAlong={follow} timeSeconds={time} timeline={timeline} />
       </div>
     </main>
   );

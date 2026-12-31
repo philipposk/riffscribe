@@ -10,13 +10,14 @@
  * up with the recording exactly. Think "the part, cleaned up", not "the sheet
  * music played by a robot".
  *
- * Plucked and struck parts are rendered note by note here. Parts that hold their
+ * Plucked parts are rendered note by note as strings (pluck.ts), struck ones from the table below. Parts that hold their
  * notes (bowed, winds, brass, voice) are played as one continuous, slurred line
  * by guideLine.ts, following the singer's pitch and loudness when a contour is
  * given. Every render is deterministic for a given seed.
  */
 import type { NoteEvent, PitchContour, Timbre } from "../types";
 import { renderLine, type Voice } from "./guideLine";
+import { addPluck } from "./pluck";
 import { mulberry32 } from "./prng";
 
 const VOICES: Record<Timbre, Voice> = {
@@ -101,6 +102,12 @@ export function synthesizeGuide(notes: NoteEvent[], o: GuideOptions): [Float32Ar
 
     const freq = midiToHz(note.pitchMidi + shift);
     if (freq <= 0 || freq > sr / 2.2) continue;
+
+    if (o.timbre === "plucked") {
+      const played = Math.max(0.25, Math.min(1, note.amplitude * 1.6));
+      addPluck(out, start, freq, dur, v.gain * played, played, sr, rand);
+      continue;
+    }
 
     // stop harmonics that would alias above Nyquist
     const partials = v.harmonics.filter((_, i) => freq * (i + 1) < sr * 0.45);

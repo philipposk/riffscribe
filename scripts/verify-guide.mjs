@@ -4,7 +4,9 @@
  *  - a long held bowed A3 stays in tune, vibrato included (vibrato used to drift further off
  *    the longer a note was held), and so does every other sustained timbre
  *  - two renders are byte-identical (the noise is seeded)
+ *  - plucked strings are in tune from low E to the top fret, fade, and go quiet when let go
  *  - plucked notes still come out no louder than 0.9
+ *  - a saved chart (chartSound.ts) starts just before its first note, mixes every part and does not clip
  *  - no output sample is NaN, and the output is exactly the requested length
  *  - two slurred notes do not dip in loudness at the join (one bow stroke, no re-attack)
  *
@@ -114,6 +116,25 @@ for (const timbre of ["bowed", "voice", "plucked"]) {
   check(`${timbre}: two renders are byte-identical`, same);
 }
 
+// a plucked string at the pitch it is written, for guitar and bass
+{
+  let worst = 0, at = 0, misses = 0;
+  for (const m of [28, 33, 40, 45, 52, 57, 62, 64, 69, 74, 79, 84, 88]) {
+    const hz = 440 * 2 ** ((m - 69) / 12);
+    const [l] = synthesizeGuide([{ ...A3, pitchMidi: m, durationSeconds: 1.5 }], { timbre: "plucked", sampleRate: SR, lengthSamples: 2 * SR });
+    for (const t of [0.1, 0.5, 1]) {
+      const s = Math.floor(t * SR);
+      const p = pitchOf(l.subarray(s, s + 4096), SR, 30, 2000);
+      if (!p) { misses++; continue; }
+      if (Math.abs(cents(p, hz)) > worst) { worst = Math.abs(cents(p, hz)); at = m; }
+    }
+  }
+  check("plucked: every string in tune", misses === 0 && worst < 6, `worst ${worst.toFixed(1)} cents at note ${at}, ${misses} unreadable`);
+  const [l] = synthesizeGuide([{ ...A3, durationSeconds: 1 }], { timbre: "plucked", sampleRate: SR, lengthSamples: 2 * SR });
+  const loud = (t) => peakOf(l.subarray(Math.floor(t * SR), Math.floor((t + 0.05) * SR)));
+  check("plucked: fades while held, silent soon after it is let go", loud(0.8) < 0.8 * loud(0.02) && loud(0.8) > 0.1 * loud(0.02) && loud(1.3) < 0.01 * loud(0.02), `${loud(0.02).toFixed(2)} ${loud(0.8).toFixed(2)} ${loud(1.3).toFixed(4)}`);
+}
+
 // 3. plucked notes stacked into a loud chord still peak at 0.9 or less
 {
   const chord = [40, 45, 50, 55, 59, 64].map((m) => ({ pitchMidi: m, startTimeSeconds: 0.1, durationSeconds: 1, amplitude: 1, pitchBends: [] }));
@@ -161,6 +182,23 @@ for (const timbre of ["bowed", "voice", "plucked"]) {
   let low = Infinity;
   for (let t = 1.11; t < 1.31; t += 0.01) low = Math.min(low, frame(t));
   check("bowed: a slur keeps the sound going through the join", low >= 0.5 * mean, `lowest ${(low / mean).toFixed(2)}× the mean`);
+}
+
+// 6. a chart played without its recording
+{
+  const { renderChart } = await import("../src/lib/audio/chartSound.ts");
+  const render = async (notes, o) => synthesizeGuide(notes, o);
+  const note = (m, t) => ({ pitchMidi: m, startTimeSeconds: t, durationSeconds: 0.5, amplitude: 0.6, pitchBends: [] });
+  const guitar = { id: "a", instrument: "guitar", notes: [note(69, 10), note(62, 11)] };
+  const cello = { id: "b", instrument: "cello", notes: [note(45, 12)] };
+  const s = await renderChart([guitar, cello], render);
+  const at = (t, hz) => { const p = pitchOf(s.left.subarray(Math.floor(t * SR), Math.floor(t * SR) + 4096), SR); return p && Math.abs(cents(p, hz)) < 25; };
+  check("chart: starts just before the first note", Math.abs(s.from - 9.5) < 1e-9 && peakOf(s.left.subarray(0, 10 * SR - 10)) === 0);
+  check("chart: every part at its own time and pitch", at(10.1, 440) && at(11.1, 293.66) && at(12.2, 110));
+  check("chart: as loud as it goes without clipping", Math.abs(peakOf(s.left, s.right) - 0.85) < 1e-3);
+  check("chart: nothing to play without notes", (await renderChart([{ ...guitar, notes: [] }], render)) === null);
+  const long = await renderChart([{ ...guitar, notes: [note(69, 300)] }], render);
+  check("chart: a long one is made at half the rate", long.sampleRate === 22050);
 }
 
 if (failed) {

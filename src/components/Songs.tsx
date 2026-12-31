@@ -5,8 +5,9 @@
  * assistant's "…and 12 more" — can open the list already searched.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, Link2, Loader2, Search, Share2, Trash2 } from "lucide-react";
+import { Check, Link2, Loader2, Play, Search, Share2, Trash2 } from "lucide-react";
 
 import SignIn from "./SignIn";
 import { Meter } from "./AccountMenu";
@@ -134,6 +135,14 @@ export default function Songs() {
               <button className="min-h-6 min-w-0 flex-1 truncate text-left hover:text-[var(--color-accent)]" onClick={() => void open(r)}>
                 {r.title}
               </button>
+              <Link
+                className="grid min-h-6 min-w-6 place-items-center text-faint hover:text-white"
+                href={`/c/${r.id}`}
+                aria-label={`Hear the notes of ${r.title}`}
+                title="Hear the notes"
+              >
+                <Play size={14} aria-hidden />
+              </Link>
               {r.shared && <span className="text-[10px] uppercase tracking-wide text-emerald-300/70">shared</span>}
               <span className="text-xs text-faint">{new Date(r.updated_at).toLocaleDateString()}</span>
               {busy === r.id && <Loader2 className="animate-spin text-faint" size={14} />}
