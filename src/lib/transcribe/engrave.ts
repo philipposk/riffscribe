@@ -110,6 +110,7 @@ export function partsToTex(
   title: string
 ): string {
   if (!partSheets.length) return "";
+  const swing = partSheets.some((p) => p.sheet.swing);
   return sheetsToAlphaTex(
     partSheets.map(({ part, sheet, instrument, fifths, clef }) => ({
       sheet,
@@ -119,6 +120,7 @@ export function partsToTex(
         capo: settings.capo,
         keySignature: keyToken(fifths, part.keyMode),
         fifths,
+        swing,
         trackName: instrument.label,
       },
     })),

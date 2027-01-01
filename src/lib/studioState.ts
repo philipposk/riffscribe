@@ -3,6 +3,8 @@
  * checked without a browser (scripts/verify-studio-state.mjs).
  */
 
+import { beatsFor } from "./transcribe/beatGrid";
+
 /**
  * Loading a song that is not the one a saved chart was written from starts a new
  * chart. Keeping the chart's id would turn "Save changes" into an overwrite of
@@ -36,7 +38,7 @@ export function readSavedSettings(raw: unknown): SavedSettings | null {
 export type SettingsOnLoad =
   | { kind: "chart" }
   | { kind: "saved"; value: SavedSettings }
-  | { kind: "detected"; bpm: number; offsetSeconds: number };
+  | { kind: "detected"; bpm: number; offsetSeconds: number; beats: number[] };
 
 /**
  * Which tempo and settings a song comes back with.
@@ -47,11 +49,15 @@ export type SettingsOnLoad =
 export function settingsOnLoad(
   saved: SavedSettings | null,
   chartOpen: boolean,
-  tempo: { bpm: number; offsetSeconds: number }
+  tempo: { bpm: number; offsetSeconds: number; beats: number[] }
 ): SettingsOnLoad {
   if (chartOpen) return { kind: "chart" };
-  if (saved) return { kind: "saved", value: saved };
-  return { kind: "detected", bpm: tempo.bpm, offsetSeconds: tempo.offsetSeconds };
+  if (saved) {
+    // Kept before beats were: a tempo that is still the one heard gets them, one set by hand stays even.
+    const beats = saved.settings.beats ?? beatsFor(saved.settings.bpm, tempo);
+    return { kind: "saved", value: { ...saved, settings: { ...saved.settings, beats } } };
+  }
+  return { kind: "detected", bpm: tempo.bpm, offsetSeconds: tempo.offsetSeconds, beats: tempo.beats };
 }
 
 /** A solo on a track that no longer exists is no solo at all. */

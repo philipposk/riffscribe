@@ -13,9 +13,13 @@ export interface TempoResult {
   /** Seconds before the first beat — used to line bar 1 up with the music. */
   offsetSeconds: number;
   confidence: number;
+  /** When each beat sounds, in seconds, following the players as they speed up and slow down. */
+  beats: number[];
 }
 
 const FRAME_HOP = 512;
+/** The bass and the bass drum: they keep the beat where a soloist plays around it. */
+const LOW_HZ = 250;
 
 /**
  * Spectral-flux onset strength, one value per `FRAME_HOP` samples. Streams frame by frame
@@ -31,6 +35,8 @@ export function onsetEnvelope(mono: Float32Array, sampleRate: number) {
   const re = new Float32Array(fftSize);
   const im = new Float32Array(fftSize);
   const env = new Float32Array(frames);
+  const low = new Float32Array(frames);
+  const lowBins = Math.ceil((LOW_HZ * fftSize) / sampleRate);
   let prev = new Float32Array(bins);
   let mag = new Float32Array(bins);
   for (let f = 0; f < frames; f++) {
@@ -41,21 +47,22 @@ export function onsetEnvelope(mono: Float32Array, sampleRate: number) {
       im[i] = 0;
     }
     fft(re, im);
-    let sum = 0;
+    let sum = 0, bass = 0;
     for (let b = 0; b < bins; b++) {
       const m = Math.log1p(Math.hypot(re[b], im[b]) * 100);
       mag[b] = m;
       const d = m - prev[b];
-      if (d > 0) sum += d;
+      if (d > 0) { sum += d; if (b < lowBins) bass += d; }
     }
     env[f] = sum;
+    low[f] = bass;
     [prev, mag] = [mag, prev];
   }
   // normalise
   let max = 0;
   for (const v of env) max = Math.max(max, v);
   if (max > 0) for (let i = 0; i < env.length; i++) env[i] /= max;
-  return { env, fps: sampleRate / FRAME_HOP };
+  return { env, low, fps: sampleRate / FRAME_HOP };
 }
 
 /** Autocorrelation at one lag, per overlapping frame. */
@@ -98,9 +105,87 @@ function refinePeriod(x: Float32Array, lag: number): number {
   return period;
 }
 
+const normal = (x: Float32Array) => {
+  let mean = 0, sq = 0;
+  for (const v of x) mean += v;
+  mean /= x.length;
+  for (const v of x) sq += (v - mean) ** 2;
+  const sd = Math.sqrt(sq / x.length) || 1;
+  return Float32Array.from(x, (v) => (v - mean) / sd);
+};
+
+/** Loud and quiet stretches made alike, so that an opening without the band is followed as closely as the rest. */
+const LEVEL_SECONDS = 4;
+/** One crash counts for no more than this many deviations: it must not bend the beats around it. */
+const LOUDEST = 4;
+function levelled(x: Float32Array, fps: number): Float32Array {
+  const reach = Math.round(LEVEL_SECONDS * fps);
+  const sum = new Float64Array(x.length + 1), squares = new Float64Array(x.length + 1);
+  for (let i = 0; i < x.length; i++) { sum[i + 1] = sum[i] + x[i]; squares[i + 1] = squares[i] + x[i] ** 2; }
+  return x.map((v, i) => {
+    const a = Math.max(0, i - reach), b = Math.min(x.length, i + reach + 1);
+    const mean = (sum[b] - sum[a]) / (b - a);
+    return Math.min(LOUDEST, (v - mean) / (Math.sqrt(Math.max(0, (squares[b] - squares[a]) / (b - a) - mean ** 2)) || 1));
+  });
+}
+
+const START_SECONDS = 0.1;
+
+/** What a beat loses for coming early or late: 1 for about 5% of a beat. */
+const STEADINESS = 120;
+
+/**
+ * The beats, as frames: the run of moments that are as strong as possible while staying about `period` apart
+ * (Ellis, "Beat tracking by dynamic programming", 2007). Measured in docs/rhythm.md.
+ */
+function followBeats(pulse: Float32Array, period: number): number[] {
+  const reach = 6, blur = period / 32;
+  const bell = Array.from({ length: 2 * reach + 1 }, (_, i) => Math.exp(-0.5 * ((i - reach) / blur) ** 2));
+  const e = normal(pulse.map((_, i) => bell.reduce((a, k, j) => a + k * (pulse[i + j - reach] ?? 0), 0)));
+  const from = Math.round(period * 0.6), to = Math.round(period * 1.6);
+  const price = Array.from({ length: to - from + 1 }, (_, i) => STEADINESS * Math.log2((from + i) / period) ** 2);
+  const total = new Float64Array(e.length);
+  const back = new Int32Array(e.length).fill(-1);
+  for (let i = 0; i < e.length; i++) {
+    // Only the first beat has nothing before it: a quiet opening has beats too.
+    let best = i < from ? 0 : -Infinity;
+    for (let lag = from; lag <= to && lag <= i; lag++) {
+      const v = total[i - lag] - price[lag - from];
+      if (v > best) { best = v; back[i] = i - lag; }
+    }
+    total[i] = e[i] + best;
+  }
+  let i = Math.max(0, e.length - Math.trunc(period));
+  for (let k = i; k < e.length; k++) if (total[k] > total[i]) i = k;
+  const out: number[] = [];
+  for (; i >= 0; i = back[i]) out.push(i);
+  return out.reverse();
+}
+
+/** Strength needed half-way between the beats, and at the swung off-beats there, for the beat to be twice as fast. */
+const HALFWAY = 0.7, SWUNG_HALVES = 0.25;
+
+/**
+ * Fast swing is easily heard at half its tempo. It shows: every half-way point is as good as a beat, and the
+ * notes between those fall where swung eighths do, not where even sixteenths would.
+ */
+function isHalfTempo(env: Float32Array, beats: number[]): boolean {
+  const e = normal(env);
+  const at = (f: number) => {
+    let sum = 0;
+    for (let i = 1; i < beats.length; i++) {
+      const c = Math.trunc(beats[i - 1] + f * (beats[i] - beats[i - 1]));
+      sum += Math.max(e[c - 1] ?? 0, e[c], e[c + 1] ?? 0);
+    }
+    return sum / Math.max(1, beats.length - 1);
+  };
+  const swing = (at(0.33) + at(0.83)) / 2, even = (at(0.25) + at(0.75)) / 2;
+  return at(0.5) > HALFWAY && swing > SWUNG_HALVES && swing > even + 0.2;
+}
+
 export function estimateTempo(mono: Float32Array, sampleRate: number): TempoResult {
-  const { env, fps } = onsetEnvelope(mono, sampleRate);
-  if (env.length < 16) return { bpm: 120, offsetSeconds: 0, confidence: 0 };
+  const { env, low, fps } = onsetEnvelope(mono, sampleRate);
+  if (env.length < 16) return { bpm: 120, offsetSeconds: 0, confidence: 0, beats: [] };
 
   // remove the DC/slow trend so autocorrelation reacts to pulses, not loudness
   const mean = env.reduce((a, b) => a + b, 0) / env.length;
@@ -119,7 +204,18 @@ export function estimateTempo(mono: Float32Array, sampleRate: number): TempoResu
     if (score > best.score) best = { lag, score };
   }
 
-  const period = refinePeriod(x, best.lag);
+  let period = refinePeriod(x, best.lag);
+  const silent = env.every((v) => v === 0);
+  const wide = levelled(env, fps), bass = levelled(low, fps);
+  const pulse = wide.map((v, i) => v + bass[i]);
+  // A recording starting is a loud moment, on the beat or not.
+  const usual = env.reduce((t, v) => t + v, 0) / env.length;
+  pulse.fill(0, 0, env.findIndex((v) => v > usual) + Math.round(START_SECONDS * fps));
+  let beats = silent ? [] : followBeats(pulse, period);
+  if ((120 * fps) / period <= maxBpm && isHalfTempo(env, beats)) {
+    period /= 2;
+    beats = followBeats(pulse, period);
+  }
   const bpm = (60 * fps) / period;
 
   // beat phase: slide a comb of impulses at the found period, keep the best fit
@@ -138,6 +234,7 @@ export function estimateTempo(mono: Float32Array, sampleRate: number): TempoResu
     bpm: Math.round(bpm * 100) / 100,
     offsetSeconds: bestPhase / fps,
     confidence,
+    beats: beats.map((f) => Math.round((f / fps) * 1000) / 1000),
   };
 }
 

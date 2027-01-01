@@ -6,7 +6,7 @@
  * score. MusicXML/MIDI exports are generated separately for other apps.
  */
 import type { Instrument } from "../types";
-import type { Sheet, SheetSlot } from "./quantize";
+import type { Sheet, SheetNote, SheetSlot } from "./quantize";
 import { spellScientific } from "./spelling";
 
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -28,7 +28,7 @@ function escapeTex(s: string) {
   return s.replace(/"/g, "'");
 }
 
-function beatFor(slot: SheetSlot, stringed: boolean, fifths: number) {
+function beatFor(slot: SheetSlot, stringed: boolean, fifths: number, slur: (n: SheetNote) => string) {
   const dur = `${slot.value}${slot.dots ? "{d}" : ""}`;
   // on a fretted staff a note without a string/fret cannot be drawn — the
   // fretter already decided it is out of reach, so it becomes silence
@@ -36,7 +36,8 @@ function beatFor(slot: SheetSlot, stringed: boolean, fifths: number) {
   if (!usable.length) return `r.${dur}`;
 
   const parts = usable.map((n) => {
-    const tie = n.tied ? "{t}" : "";
+    const marks = [n.tied && "t", n.short && !n.tied && "st", slur(n)].filter(Boolean).join(" ");
+    const tie = marks && `{${marks}}`;
     if (stringed) return `${n.fret}.${n.string}${tie}`;
     // Spelled for the key, not always with sharps: a cellist reading E flat
     // minor should see E flat, not D sharp.
@@ -58,6 +59,8 @@ export interface TexOptions {
   midiProgram?: number;
   /** Staff name; defaults to the instrument's label. */
   trackName?: string;
+  /** Prints the swing sign over the first bar: eighths are played long and short. */
+  swing?: boolean;
   /** Clef for this staff, when it differs from the instrument's usual one. */
   clef?: Instrument["clef"];
 }
@@ -82,13 +85,21 @@ function trackBlock(sheet: Sheet, o: TexOptions, withMeta: boolean): string[] {
     lines.push(`\\clef ${CLEF_TOKEN[o.clef ?? inst.clef]}`);
   }
 
+  // The phrase slurs are numbered from note to note.
+  let phrase = 0;
+  const slur = (n: SheetNote) => {
+    if (!n.phrase || (n.tied && n.phrase === "start")) return "";
+    if (n.phrase === "start") phrase++;
+    return phrase ? `slur P${phrase}` : "";
+  };
   const bars = sheet.bars.map((bar, i) => {
     const head: string[] = [];
     if (i === 0 && withMeta) {
       head.push(`\\ts ${sheet.timeSignature[0]} ${sheet.timeSignature[1]}`);
+      if (o.swing) head.push(`\\tf triplet8th`);
       if (o.keySignature) head.push(`\\ks ${o.keySignature}`);
     }
-    const beats = bar.slots.map((s) => beatFor(s, stringed, o.fifths ?? 0));
+    const beats = bar.slots.map((s) => beatFor(s, stringed, o.fifths ?? 0, slur));
     if (!beats.length) beats.push(`r.${sheet.timeSignature[1]}`);
     return [...head, ...beats].join(" ");
   });

@@ -15,6 +15,7 @@
  * At 100% speed and no transpose nothing is rendered at all — the original
  * audio is played as-is, so pressing play is instant.
  */
+import { beatGrid } from "../transcribe/beatGrid";
 import { isAppleTouch } from "../device";
 import { claimAudio } from "./session";
 import { loadStretch } from "./stretchLoader";
@@ -507,13 +508,13 @@ export function makeClickTrack(
   sampleRate: number,
   bpm: number,
   offsetSeconds: number,
-  beatsPerBar: number
+  beatsPerBar: number,
+  beats?: number[]
 ): [Float32Array, Float32Array] {
   const n = Math.ceil(durationSeconds * sampleRate);
   const buf = new Float32Array(n);
-  const spb = 60 / bpm;
-  let beat = 0;
-  for (let t = offsetSeconds; t < durationSeconds; t += spb, beat++) {
+  const grid = beatGrid({ bpm, offsetSeconds, beats });
+  for (let beat = 0, t = grid.time(0); t < durationSeconds; t = grid.time(++beat)) {
     const start = Math.floor(t * sampleRate);
     const accent = beat % beatsPerBar === 0;
     const freq = accent ? 1600 : 1000;
