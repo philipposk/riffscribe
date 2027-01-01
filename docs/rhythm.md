@@ -15,6 +15,10 @@ that within a minute.
    swing and how far the player leans behind the band are fitted together, then all the notes are placed at
    once: on the beat, on the swung off-beat, or on a sixteenth where the playing clearly asks for it. Swung
    lines are written in even eighths under a swing sign.
+   That is "Easy to read", the default. "As it was played" (`settings.rhythm`, `playedRhythm.ts`) keeps delays and
+   pushes as sixteenths instead: a small set of decision trees says how likely each place is for each note, from
+   where it falls, the gaps around it, the tempo and the player's habits, and the line is placed together. It was learnt from
+   211 solos of the Weimar Jazz Database by `scripts/played-rhythm/fit.py`. It writes no triplets.
 3. **Phrases** (`quantize`). A phrase ends where the player is silent for 0.27 s and starts again at least a beat
    later. Only there, or where the silence passes half a beat, is a rest written; smaller gaps are how a note was
    played. Each phrase of three notes or more gets a slur. Notes that fill under 45% of their value get a
@@ -53,10 +57,25 @@ found that are written exactly where the sheet has them, one shift for the whole
 The trumpet solos on "So What" and "Sandu" score low because their transcriber wrote the lean behind the beat out as sixteenths ("one e"),
 where the app writes the plain eighth; their beats are right.
 
-Nine in ten on every song is not reached, and no one way of writing reaches it on all of these. The database writes each
-note where it was played, down to twelfths of a beat (96% of its 200,000 notes lie within half a step of that
-grid); a published part writes what is easy to read. A placer trained on other solos of the database scored 72 to 91% on these eight (72% on the
-trumpet's "So What"), but put Summertime down from 112 of 134 notes right to 86. Not used.
+The two ways of writing, measured on the app's own notes. The sheet decides which one a song is judged by: a published
+part is meant to be read, the database says where each note was played, down to twelfths of a beat (96% of its 200,000 notes
+lie within half a step of that grid).
+
+| Song | Its sheet is | Easy to read | As it was played |
+|---|---|---|---|
+| Summertime, trumpet | easy to read | **84%** | 66% |
+| Just Friends, trumpet | as played | 90% | **87%** |
+| Long Ago and Far Away, trumpet | as played | 90% | **88%** |
+| Sandu, trumpet | as played | 55% | **78%** |
+| So What, trumpet | as played | 37% | **71%** |
+| So What, tenor sax | as played | 76% | **82%** |
+| So What, alto sax | as played | 90% | **91%** |
+| Blue Rondo à la Turk, alto sax | as played | 82% | **81%** |
+| My Ideal, tenor sax | as played | 85% | **88%** |
+| 211 solos never learnt from, with people's beats and note times 20 ms out, mean | as played | 82% | **88%** |
+
+Nine in ten on every song is still not reached. With beats marked by people the eight solos score 87 to 97% as
+played; the rest is lost to beats and note starts that are a few hundredths of a second out.
 
 ## Other kinds of music
 
@@ -74,7 +93,9 @@ for the whole song and double or half tempo allowed.
   a half times its tempo.
 - GuitarSet has no sheet: its players followed a click of known tempo, and the nearest sixteenth or triplet to what
   they played is taken as right. Of the 25, 8 are written half a beat off all the way through: with nobody else playing,
-  the sound does not tell the beat from the off-beat. Of the 52, 10 rose by ten points or more and 6 fell.
+  the sound does not tell the beat from the off-beat (the best
+  rule found, tried on players it had not seen, was right for 78 of 112). "Move the beat by half" in the studio puts
+  such a song right in one press. Of the 52, 10 rose by ten points or more and 6 fell.
 - BeatNet (CC BY 4.0), a small network for finding beats, was tried in place of ours and mixed with it: worse
   alone (0.58 against 0.68 on the 52, 0.91 against 0.98 on the jazz), no clear gain mixed. Not used.
 - Classical music was not measured: the public recordings at hand come without beats.

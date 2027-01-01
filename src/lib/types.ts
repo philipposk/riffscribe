@@ -164,6 +164,8 @@ export interface TranscriptionSettings {
   monophonic: boolean;
   /** Snap to this note grid: 4 = quarter, 8 = eighth, 16 = sixteenth. */
   quantizeDivision: 4 | 8 | 16 | 32 | 0;
+  /** How a single line's rhythm is written: easy to read (also when missing), or close to how it was played. */
+  rhythm?: "readable" | "played";
   bpm: number;
   offsetSeconds: number;
   /** When each beat of the recording sounds, in seconds (beatGrid.ts). Empty or missing: an even beat at `bpm`. */

@@ -8,6 +8,7 @@
  * (quarter, dotted eighth, …) tied together when needed.
  */
 import { beatGrid, feelOf, placeSwung, SWING_LEAST, swung } from "./beatGrid";
+import { placePlayed } from "./playedRhythm";
 import type { NoteEvent, TranscriptionSettings } from "../types";
 
 export interface SheetNote {
@@ -166,12 +167,13 @@ export function quantize(notes: NoteEvent[], s: TranscriptionSettings & { monoSt
     return { start, end, midi: n.pitchMidi + s.transposeSemitones, amp: n.amplitude, sec: n.durationSeconds };
   });
 
-  // A swung line is written in the eighths a player reads, not in the sixteenths it happens to land near.
+  // A swung line is written in the eighths a player reads, not in the sixteenths it happens to land near,
+  // unless the sheet is asked to say how it was played.
   const inOrder = [...notes].sort((a, b) => a.startTimeSeconds - b.startTimeSeconds);
   const onsets = inOrder.map((n) => grid.at(n.startTimeSeconds));
   const feel = beats && s.monophonic && division === 16 && beatValue === 4 ? feelOf(onsets) : undefined;
   if (feel) {
-    const at = placeSwung(onsets, feel).map((b) => Math.max(0, Math.round(b * 4)));
+    const at = (s.rhythm === "played" ? placePlayed(onsets, s.bpm) : placeSwung(onsets, feel)).map((b) => Math.max(0, Math.round(b * 4)));
     let from = 0;
     events = inOrder.map((n, i) => {
       const stop = grid.at(n.startTimeSeconds + n.durationSeconds);

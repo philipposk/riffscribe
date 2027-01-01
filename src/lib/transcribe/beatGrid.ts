@@ -61,6 +61,19 @@ export function beatsFor(bpm: number, heard: { bpm: number; beats: number[] } | 
 }
 
 /**
+ * The same beats half a beat later, for a song heard on its off-beats: a player alone gives no sign of which of
+ * the two is the beat.
+ */
+export function halfBeatOn<S extends GridSettings>(s: S): Pick<GridSettings, "offsetSeconds" | "beats"> {
+  const b = s.beats, half = 30 / s.bpm;
+  if (!b || b.length < 2) return { offsetSeconds: s.offsetSeconds < half ? s.offsetSeconds + half : s.offsetSeconds - half, beats: b };
+  // one more at the front, so that nothing is lost at the start
+  const beats = [b[0] - (b[1] - b[0]) / 2, ...b.slice(1).map((t, i) => (t + b[i]) / 2)].filter((t) => t >= 0);
+  const g = beatGrid(s), on = g.time(0.5), back = g.time(-0.5);
+  return { offsetSeconds: s.offsetSeconds < half || back < 0 ? on : back, beats };
+}
+
+/**
  * Swing. Written as two even eighths, the second one played late: `swing` is where in the beat it falls
  * (0.5 is straight, 0.67 a triplet). These turn a written place into a played one.
  */
@@ -80,6 +93,8 @@ export interface Feel {
 /** An off-beat later than this is called swing, and the sheet says so. */
 export const SWING_LEAST = 0.56;
 const SWING_MOST = 0.7, LATE_MOST = 0.2;
+/** How readily a player is taken to lean behind the beat, in beats. */
+const LEAN = 0.2;
 /** Notes needed before a feel can be told. */
 const FEEL_NOTES = 16;
 /** How likely a note is to be on the beat, on the off-beat, or on either sixteenth, and how tightly it is played. */
@@ -98,7 +113,7 @@ export function feelOf(onsets: number[]): Feel {
   for (let s = 50; s <= 100 * SWING_MOST; s += 2) {
     for (let l = -10; l <= 100 * LATE_MOST; l += 2) {
       const swing = s / 100, late = l / 100;
-      let fit = -onsets.length * (late / 0.2) ** 2;
+      let fit = -onsets.length * (late / LEAN) ** 2;
       for (const f of places) {
         const x = f - late;
         fit += Math.log(ON * near(x) + OFF * near(x - swing) + BETWEEN * (near(x - swing / 2) + near(x - (1 + swing) / 2)) + 0.01);
