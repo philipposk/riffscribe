@@ -11,6 +11,7 @@ import ScoreView from "../ScoreView";
 import {
   STEM_LABEL, instrumentPatch, pickRows, stemLabel, type Busy, type Setter, type Source, type StemMode, type TransportState,
 } from "./constants";
+import TapBeat from "./TapBeat";
 import ExportMenu, { type ExportMenuProps } from "./ExportMenu";
 
 /** Step 4: transcription settings, the parts list, the export menu, the score and note fixing. */
@@ -50,6 +51,10 @@ export interface PartsPanelProps {
   undoEdit: () => void;
   /** Reduce a part to one note at a time (undoable). */
   makeSingleLine: (id: string) => void;
+  /** Where the song is for the listener, in seconds; null when it is not playing. */
+  heardAt: () => number | null;
+  /** Take the beat from taps; false when they are too few. */
+  setTapped: (taps: number[]) => boolean;
 }
 
 export default function PartsPanel({
@@ -57,7 +62,7 @@ export default function PartsPanel({
   runTranscribe, busy, tex, exportMenu, playAlong, setPlayAlong,
   setPartInstrument, arrangeForEnsemble, ensembleSize, removePart, setEnsembleSize, transport, timeline,
   setPickedBeat, pickedBeat, pickedNotes, nudgePicked, deletePicked, stepBeat, undoStack, undoEdit,
-  makeSingleLine,
+  makeSingleLine, heardAt, setTapped,
 }: PartsPanelProps) {
   return (
     <section className="panel mb-5 p-5">
@@ -132,6 +137,7 @@ export default function PartsPanel({
             Move the beat by half
           </button>
         </div>
+        <TapBeat {...{ settings, patch, heardAt, setTapped }} />
       </div>
 
       <details className="no-print mb-4 text-sm">

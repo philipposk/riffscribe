@@ -17,6 +17,7 @@ registerHooks({
 
 const { estimateTempo } = await import("../src/lib/audio/analyze.ts");
 const { beatGrid, beatsFor, feelOf, halfBeatOn } = await import("../src/lib/transcribe/beatGrid.ts");
+const { tappedSettings, tidyTaps } = await import("../src/lib/transcribe/tapBeat.ts");
 const { quantize, slotTimeline, evenly, writtenNotes } = await import("../src/lib/transcribe/quantize.ts");
 const { engraveParts, partsToTex, writtenShift } = await import("../src/lib/transcribe/engrave.ts");
 const { barsToRange } = await import("../src/lib/transcribe/compare.ts");
@@ -62,6 +63,20 @@ while (beats.length < 120) beats.push(beats[beats.length - 1] + 0.5 * (1 + 0.06 
   const alone = estimateTempo(solo, SR);
   check("a syncopated riff without a band keeps its tempo", Math.abs(alone.bpm - 98) < 1, `${alone.bpm}`);
   check("and the beats do not slide on the way", alone.beats.slice(2, 60).every((t) => Math.abs(t / SPB - Math.round(t / SPB)) < 0.12));
+  // tapped along: late by 30 ms, scattered by 20, one missed and one hit twice
+  const taps = Array.from({ length: 18 }, (_, i) => (i + 8) * SPB + 0.03 + 0.02 * rand()).filter((_, i) => i !== 9);
+  taps.splice(5, 0, taps[4] + 0.06);
+  check("taps are one for each beat", tidyTaps(taps).length === 18, tidyTaps(taps).length);
+  const tapped = tappedSettings(taps, { ...alone, clear: false }, solo.length / SR, 4);
+  const astray = Math.max(...tapped.beats.map((t) => Math.abs(t / SPB - Math.round(t / SPB))));
+  check("taps are carried on through the song", tapped.beats.length >= 62 && astray < 0.08 && Math.abs(tapped.bpm - 98) < 0.5,
+    `${tapped.beats.length} beats, worst ${astray.toFixed(2)} of a beat, ${tapped.bpm}`);
+  check("the first tap is on a bar line", Math.abs(beatGrid(tapped).at(taps[0]) / 4 - Math.round(beatGrid(tapped).at(taps[0]) / 4)) < 0.03);
+  check("a few taps do not change the beat", tappedSettings(taps.slice(0, 7), alone, 60, 4) === null);
+  const band = { beats, clear: true, starts: [] }, end = beats[beats.length - 1];
+  check("where the beat is clear, the heard beats are kept", tappedSettings(beats.slice(20, 36), band, end, 4).beats.join() === beats.join());
+  check("or the half-way points, if that is what was tapped", tappedSettings(beats.slice(20, 36).map((t, i) => (t + beats[21 + i]) / 2), band, end, 4)
+    .beats.every((t, i) => Math.abs(t - (beats[i] + beats[i + 1]) / 2) < 1e-9));
   check("silence has no beats", estimateTempo(new Float32Array(SR * 5), SR).beats.length === 0);
 }
 {
