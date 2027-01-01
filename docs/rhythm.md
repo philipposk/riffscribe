@@ -4,10 +4,12 @@ How a part's notes, which come in seconds, become note values. Since 1 January 2
 it used to lay every song on a metronome set to its average tempo, and a band that breathes is half a beat away from
 that within a minute.
 
-1. **Beats** (`estimateTempo` in `src/lib/audio/analyze.ts`). After the average tempo, each beat is found by
+1. **Beats** (`estimateTempo` in `src/lib/audio/analyze.ts`). The average tempo is the one at which the music
+   repeats both after a beat and after four. Each beat is found by
    dynamic programming (Ellis, "Beat tracking by dynamic programming", 2007) on how strongly notes start in the
    whole recording plus how strongly they start below 250 Hz, where the bass and the bass drum are. Fast swing
-   heard at half its tempo is recognised and doubled. The times travel in `settings.beats`. Changing the tempo by
+   heard at half its tempo is recognised and doubled. Where the off-beats are strong next to the beats, as in a
+   riff without a band, the beats are held steadier, so that they do not slide half a beat over on the way. The times travel in `settings.beats`. Changing the tempo by
    hand drops them, except to the tempo heard, its double or its half.
 2. **Places** (`src/lib/transcribe/beatGrid.ts`, used by `quantize`). For a single line on a sixteenth grid, the
    swing and how far the player leans behind the band are fitted together, then all the notes are placed at
@@ -35,11 +37,11 @@ found that are written exactly where the sheet has them, one shift for the whole
 |---|---|---|---|---|
 | Just Friends, trumpet | 0.58 | 0.98 | 43% | 90% |
 | Long Ago and Far Away, trumpet | 0.12 | 0.96 | 32% | 90% |
-| Sandu, trumpet | 0.41 | 1.00 | 51% | 52% |
+| Sandu, trumpet | 0.41 | 1.00 | 51% | 55% |
 | So What, trumpet | 0.53 | 0.98 | 37% | 37% |
 | So What, tenor sax | 0.80 | 1.00 | 68% | 76% |
 | So What, alto sax | 0.48 | 1.00 | 36% | 90% |
-| Blue Rondo à la Turk, alto sax | 0.58 | 0.99 | 35% | 79% |
+| Blue Rondo à la Turk, alto sax | 0.58 | 0.99 | 35% | 82% |
 | My Ideal, tenor sax | 0.48 | 0.92 | 63% | 85% |
 | Summertime, trumpet (in the studio's own run) | | | 30% | 84% |
 
@@ -50,6 +52,32 @@ found that are written exactly where the sheet has them, one shift for the whole
 
 The trumpet solos on "So What" and "Sandu" score low because their transcriber wrote the lean behind the beat out as sixteenths ("one e"),
 where the app writes the plain eighth; their beats are right.
+
+Nine in ten on every song is not reached, and no one way of writing reaches it on all of these. The database writes each
+note where it was played, down to twelfths of a beat (96% of its 200,000 notes lie within half a step of that
+grid); a published part writes what is easy to read. A placer trained on other solos of the database scored 72 to 91% on these eight (72% on the
+trumpet's "So What"), but put Summertime down from 112 of 134 notes right to 86. Not used.
+
+## Other kinds of music
+
+Measured on 1 January 2027, notes found by Basic Pitch in the part on its own, places counted among those notes, a shift
+for the whole song and double or half tempo allowed.
+
+| Music | Songs | 90% or more, before | 90% or more, now |
+|---|---|---|---|
+| Pop and rock with the whole band, beats taken from the mix (Slakh2100) | 25 parts of 14 songs, given their true notes | 23 | 23 |
+| Guitar alone: rock, funk, bossa nova, jazz, ballads (GuitarSet), in view while tuning | 60 | 23 | 27 |
+| The same, never opened until the code was final | 52 | 18 | 25 |
+
+- The Slakh songs are played by a computer exactly on the beat, so they test the beat finding and little else.
+  Parts whose notes are not on any grid in the file were left out. The two that miss are one song, heard at one and
+  a half times its tempo.
+- GuitarSet has no sheet: its players followed a click of known tempo, and the nearest sixteenth or triplet to what
+  they played is taken as right. Of the 25, 8 are written half a beat off all the way through: with nobody else playing,
+  the sound does not tell the beat from the off-beat. Of the 52, 10 rose by ten points or more and 6 fell.
+- BeatNet (CC BY 4.0), a small network for finding beats, was tried in place of ours and mixed with it: worse
+  alone (0.58 against 0.68 on the 52, 0.91 against 0.98 on the jazz), no clear gain mixed. Not used.
+- Classical music was not measured: the public recordings at hand come without beats.
 
 Quick repeats of one pitch are still sometimes joined: 31 of 146 in these songs.
 
