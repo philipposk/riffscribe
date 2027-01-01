@@ -51,6 +51,17 @@ while (beats.length < 120) beats.push(beats[beats.length - 1] + 0.5 * (1 + 0.06 
   const worst = Math.max(...off.slice(1));
   check("beats follow a band that speeds up and slows down", worst < 0.05 && Math.abs(inside - beats.length) <= 1,
     `worst ${(1000 * worst).toFixed(0)} ms, ${inside} of ${beats.length}`);
+
+  // one guitar, no band, pushing ahead of the beat: the bar settles which pulse is the beat
+  const SPB = 60 / 98, riff = [0, 3, 6, 8, 10, 12, 14], solo = new Float32Array(Math.ceil(SR * SPB * 64));
+  for (let i = 0; i < solo.length; i++) solo[i] = 0.005 * rand();
+  for (let bar = 0; bar < 16; bar++) for (const six of riff) {
+    const s = Math.floor((bar * 4 + six / 4) * SPB * SR);
+    for (let i = 0; i < 3000 && s + i < solo.length; i++) solo[s + i] += Math.sin((2 * Math.PI * (six ? 400 : 200) * i) / SR) * Math.exp(-i / 900);
+  }
+  const alone = estimateTempo(solo, SR);
+  check("a syncopated riff without a band keeps its tempo", Math.abs(alone.bpm - 98) < 1, `${alone.bpm}`);
+  check("and the beats do not slide on the way", alone.beats.slice(2, 60).every((t) => Math.abs(t / SPB - Math.round(t / SPB)) < 0.12));
   check("silence has no beats", estimateTempo(new Float32Array(SR * 5), SR).beats.length === 0);
 }
 {

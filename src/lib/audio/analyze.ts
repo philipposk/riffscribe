@@ -72,6 +72,23 @@ function selfSimilarity(x: Float32Array, lag: number) {
   return acc / (x.length - lag);
 }
 
+/** The strongest similarity within `reach` frames of a lag. */
+function strongest(x: Float32Array, lag: number, reach: number) {
+  let top = -Infinity;
+  for (let l = lag - reach; l <= lag + reach; l++) if (l < x.length) top = Math.max(top, selfSimilarity(x, l));
+  return top === -Infinity ? 0 : top;
+}
+
+/**
+ * How much a lag looks like the beat: the music must repeat after one of it and after four, a bar. Three
+ * sixteenths, or three eighths, repeat after one but not after four. The two are multiplied, so that neither
+ * makes up for the other.
+ */
+function beatLikeness(x: Float32Array, lag: number) {
+  const beat = selfSimilarity(x, lag), bar = strongest(x, 4 * lag, 1);
+  return beat > 0 && bar > 0 ? Math.sqrt(beat * bar) : 0;
+}
+
 /** A longer lag must keep this much of the one-beat similarity to be trusted. */
 const STILL_IN_STEP = 0.5;
 
@@ -138,12 +155,12 @@ const STEADINESS = 120;
  * The beats, as frames: the run of moments that are as strong as possible while staying about `period` apart
  * (Ellis, "Beat tracking by dynamic programming", 2007). Measured in docs/rhythm.md.
  */
-function followBeats(pulse: Float32Array, period: number): number[] {
+function followBeats(pulse: Float32Array, period: number, steadiness = STEADINESS): number[] {
   const reach = 6, blur = period / 32;
   const bell = Array.from({ length: 2 * reach + 1 }, (_, i) => Math.exp(-0.5 * ((i - reach) / blur) ** 2));
   const e = normal(pulse.map((_, i) => bell.reduce((a, k, j) => a + k * (pulse[i + j - reach] ?? 0), 0)));
   const from = Math.round(period * 0.6), to = Math.round(period * 1.6);
-  const price = Array.from({ length: to - from + 1 }, (_, i) => STEADINESS * Math.log2((from + i) / period) ** 2);
+  const price = Array.from({ length: to - from + 1 }, (_, i) => steadiness * Math.log2((from + i) / period) ** 2);
   const total = new Float64Array(e.length);
   const back = new Int32Array(e.length).fill(-1);
   for (let i = 0; i < e.length; i++) {
@@ -183,8 +200,28 @@ function isHalfTempo(env: Float32Array, beats: number[]): boolean {
   return at(0.5) > HALFWAY && swing > SWUNG_HALVES && swing > even + 0.2;
 }
 
+/** With off-beats this strong next to the beats, the beats are held steadier. */
+const STRONG_OFF_BEATS = 0.2, STEADIER = 600;
+
+/**
+ * How strong the half-way points are next to the beats. In a riff or a strummed part without a band they are
+ * about as strong, and the beats can slide over to them in the middle of a song.
+ */
+function offBeatStrength(pulse: Float32Array, beats: number[]): number {
+  const e = normal(pulse);
+  const peak = (c: number) => Math.max(e[c - 1] ?? 0, e[c], e[c + 1] ?? 0);
+  let on = 0, off = 0;
+  for (let i = 1; i < beats.length; i++) { on += peak(beats[i]); off += peak(Math.round((beats[i] + beats[i - 1]) / 2)); }
+  return off / on;
+}
+
 export function estimateTempo(mono: Float32Array, sampleRate: number): TempoResult {
   const { env, low, fps } = onsetEnvelope(mono, sampleRate);
+  return tempoFrom(env, low, fps);
+}
+
+/** The tempo and the beats in an onset curve (`low`: the same for the bass alone). */
+export function tempoFrom(env: Float32Array, low: Float32Array, fps: number): TempoResult {
   if (env.length < 16) return { bpm: 120, offsetSeconds: 0, confidence: 0, beats: [] };
 
   // remove the DC/slow trend so autocorrelation reacts to pulses, not loudness
@@ -200,11 +237,17 @@ export function estimateTempo(mono: Float32Array, sampleRate: number): TempoResu
     const bpm = (60 * fps) / lag;
     // humans hear tempo around 120 — bias against octave errors
     const bias = Math.exp(-0.5 * Math.pow(Math.log2(bpm / 120) / 0.9, 2));
-    const score = selfSimilarity(x, lag) * bias;
+    const score = beatLikeness(x, lag) * bias;
     if (score > best.score) best = { lag, score };
   }
 
-  let period = refinePeriod(x, best.lag);
+  // Which beat it is settled by the bar; how long it is, by the beat itself, or a band that drifts is put at one end.
+  let beatLag = best.lag, closest = selfSimilarity(x, best.lag);
+  for (let lag = Math.round(best.lag * 0.95); lag <= best.lag * 1.05; lag++) {
+    const v = selfSimilarity(x, lag);
+    if (v > closest) { closest = v; beatLag = lag; }
+  }
+  let period = refinePeriod(x, beatLag);
   const silent = env.every((v) => v === 0);
   const wide = levelled(env, fps), bass = levelled(low, fps);
   const pulse = wide.map((v, i) => v + bass[i]);
@@ -216,6 +259,7 @@ export function estimateTempo(mono: Float32Array, sampleRate: number): TempoResu
     period /= 2;
     beats = followBeats(pulse, period);
   }
+  if (offBeatStrength(pulse, beats) > STRONG_OFF_BEATS) beats = followBeats(pulse, period, STEADIER);
   const bpm = (60 * fps) / period;
 
   // beat phase: slide a comb of impulses at the found period, keep the best fit

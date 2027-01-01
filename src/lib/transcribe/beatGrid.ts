@@ -98,7 +98,7 @@ export function feelOf(onsets: number[]): Feel {
   for (let s = 50; s <= 100 * SWING_MOST; s += 2) {
     for (let l = -10; l <= 100 * LATE_MOST; l += 2) {
       const swing = s / 100, late = l / 100;
-      let fit = -onsets.length * (late / 0.3) ** 2;
+      let fit = -onsets.length * (late / 0.2) ** 2;
       for (const f of places) {
         const x = f - late;
         fit += Math.log(ON * near(x) + OFF * near(x - swing) + BETWEEN * (near(x - swing / 2) + near(x - (1 + swing) / 2)) + 0.01);
