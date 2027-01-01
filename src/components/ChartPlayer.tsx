@@ -12,8 +12,11 @@ import type { Part } from "@/lib/types";
 
 const SPEEDS = [0.5, 0.75, 1];
 
-export default function ChartPlayer({ parts, onTime, onStart }: {
+export default function ChartPlayer({ parts, asWritten, onAsWritten, onTime, onStart }: {
   parts: Part[];
+  /** Plays the rhythm on the page, in an even tempo; otherwise the timing of the recording. */
+  asWritten: boolean;
+  onAsWritten: (v: boolean) => void;
   /** The place in the song, in seconds, many times a second while it plays. */
   onTime: (seconds: number) => void;
   onStart: () => void;
@@ -31,6 +34,7 @@ export default function ChartPlayer({ parts, onTime, onStart }: {
   useEffect(() => {
     let url: string | null = null;
     let gone = false;
+    setSound(null);
     renderChart(parts, renderGuide).then(
       (s) => {
         if (gone || !s) return;
@@ -109,14 +113,26 @@ export default function ChartPlayer({ parts, onTime, onStart }: {
           {fmtTime(time)}{sound && ` / ${fmtTime(sound.to)}`}
         </span>
         <label className="flex shrink-0 items-center gap-2 text-xs text-white/70">
-          Speed
+          <span className="sr-only sm:not-sr-only">Rhythm</span>
+          <select
+            className="min-h-[44px] rounded-md border border-white/10 bg-transparent px-2 text-base"
+            value={asWritten ? "written" : "played"}
+            onChange={(e) => { player.current?.pause(); onAsWritten(e.target.value === "written"); }}
+          >
+            <option value="written" className="bg-[#0c0f14]">As written</option>
+            <option value="played" className="bg-[#0c0f14]">As recorded</option>
+          </select>
+        </label>
+        <label className="flex shrink-0 items-center gap-2 text-xs text-white/70">
+          <span className="sr-only sm:not-sr-only">Speed</span>
           <select
             className="min-h-[44px] rounded-md border border-white/10 bg-transparent px-2 text-base"
             value={speed}
             onChange={(e) => {
               const v = Number(e.target.value);
               setSpeed(v);
-              if (player.current) player.current.playbackRate = v;
+              // the default too: a new sound goes back to that
+              if (player.current) player.current.playbackRate = player.current.defaultPlaybackRate = v;
             }}
           >
             {SPEEDS.map((v) => <option key={v} value={v} className="bg-[#0c0f14]">{v * 100}%</option>)}

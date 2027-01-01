@@ -166,6 +166,8 @@ export interface TranscriptionSettings {
   quantizeDivision: 4 | 8 | 16 | 32 | 0;
   bpm: number;
   offsetSeconds: number;
+  /** When each beat of the recording sounds, in seconds (beatGrid.ts). Empty or missing: an even beat at `bpm`. */
+  beats?: number[];
   timeSignature: [number, number];
   capo: number;
   transposeSemitones: number;

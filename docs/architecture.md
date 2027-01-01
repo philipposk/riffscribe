@@ -66,7 +66,7 @@ and one for everybody (`supabase/migrations/0008_splits.sql`).
    stems. Stems are encoded as Opus and kept in IndexedDB; the eight most recent songs within a 600 MB
    budget.
 3. **Transcribe.** Basic Pitch runs in a worker over a stem (or the mix) and returns notes and, for a
-   single line, the pitch peaks. Notes are cleaned, quantised to the tempo grid, spelled for the key and
+   single line, the pitch peaks. Notes are cleaned, laid on the beats of the recording (docs/rhythm.md), spelled for the key and
    engraved to alphaTex for alphaTab. A part is notes plus an instrument plus how it was made.
 4. **Guide.** Each part is rendered offline to a buffer by the guide synth, on the same sample clock as
    the stems.

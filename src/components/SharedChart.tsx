@@ -12,8 +12,8 @@ import SignIn from "./SignIn";
 import { savingConfigured } from "@/lib/supabase/client";
 import { loadChart, type Chart } from "@/lib/store/charts";
 import { useAccount } from "@/lib/store/account";
-import { engraveParts, partsToTex } from "@/lib/transcribe/engrave";
-import { slotTimeline } from "@/lib/transcribe/quantize";
+import { engraveParts, partsToTex, writtenShift } from "@/lib/transcribe/engrave";
+import { evenly, slotTimeline, writtenNotes } from "@/lib/transcribe/quantize";
 import { INSTRUMENTS } from "@/lib/types";
 
 /** Where the studio looks for a chart handed over from this page. */
@@ -52,12 +52,20 @@ export default function SharedChart({ id }: { id: string }) {
     // again after signing in: the chart may be one's own, and not shared
   }, [id, userId]);
 
-  const { tex, timeline } = useMemo(() => {
-    if (!chart) return { tex: "", timeline: [] };
+  /** What the player chose; until then, the rhythm on the page if the chart was written on the song's own beats. */
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const asWritten = chosen ?? !!chart?.settings.beats?.length;
+
+  const { tex, timeline, evenTimeline, written } = useMemo(() => {
+    if (!chart) return { tex: "", timeline: [], evenTimeline: [], written: [] };
     const sheets = engraveParts(chart.parts, chart.settings);
     return {
       tex: partsToTex(sheets, chart.settings, chart.title),
       timeline: sheets[0] ? slotTimeline(sheets[0].sheet, chart.settings.offsetSeconds) : [],
+      evenTimeline: sheets[0] ? slotTimeline(evenly(sheets[0].sheet), 0) : [],
+      written: sheets.map(({ part, sheet, instrument }) => ({
+        ...part, notes: writtenNotes(sheet, writtenShift(chart.settings, instrument)),
+      })),
     };
   }, [chart]);
 
@@ -96,7 +104,7 @@ export default function SharedChart({ id }: { id: string }) {
       </p>
       <h1 className="text-3xl font-semibold tracking-tight">{chart.title}</h1>
       <p className="mt-2 text-sm text-white/50">
-        {chart.settings.bpm} BPM
+        {Math.round(chart.settings.bpm)} BPM
         {part && ` · ${part.keyName}`}
         {` · ${chart.parts.length} ${chart.parts.length === 1 ? "part" : "parts"}: `}
         {chart.parts.map((p) => INSTRUMENTS[p.instrument].label).join(", ")}
@@ -129,7 +137,9 @@ export default function SharedChart({ id }: { id: string }) {
       </p>
 
       {chart.parts.some((p) => p.notes.length > 0) && (
-        <ChartPlayer parts={chart.parts} onTime={setTime} onStart={startFollowing} />
+        <ChartPlayer
+          parts={asWritten ? written : chart.parts} asWritten={asWritten} onAsWritten={setChosen}
+          onTime={setTime} onStart={startFollowing} />
       )}
 
       {chart.sections.length > 0 && (
@@ -139,7 +149,7 @@ export default function SharedChart({ id }: { id: string }) {
       )}
 
       <div className="mt-6">
-        <ScoreView tex={tex} zoom={1} playAlong={follow} timeSeconds={time} timeline={timeline} />
+        <ScoreView tex={tex} zoom={1} playAlong={follow} timeSeconds={time} timeline={asWritten ? evenTimeline : timeline} />
       </div>
     </main>
   );

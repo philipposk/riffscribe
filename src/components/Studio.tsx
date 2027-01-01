@@ -75,6 +75,7 @@ import { CLOSE_RATE, type LeadNote } from "@/lib/transcribe/close";
 import { CLOSE_MODEL, canListenClosely, listenClosely, thisDevice, timeLeft } from "@/lib/transcribe/closeListen";
 import { LINE_NOTE_FRAMES, isPlainLine, playsAlone, singleLine, withoutOvertones } from "@/lib/transcribe/lead";
 import { placeInRegister } from "@/lib/transcribe/register";
+import { beatGrid, beatsFor } from "@/lib/transcribe/beatGrid";
 import { slotTimeline, type Sheet } from "@/lib/transcribe/quantize";
 import { barsToLoop, barsToRange, chartInWindow, markTake, summarise, takeSpan, type TakeReport } from "@/lib/transcribe/compare";
 import { consolidateMonophonic } from "@/lib/transcribe/cleanup";
@@ -246,6 +247,8 @@ export default function Studio() {
   /** Bumped by every song load: work that finds it changed belongs to a song no longer open. */
   const loadSeq = useRef(0);
   /** The samples of the original song a trim kept, [start, end), or null when not trimmed. */
+  /** The beats as heard in the song, for when the tempo is set back to them, or to double or half. */
+  const heardTempo = useRef<{ bpm: number; beats: number[] } | null>(null);
   const trimRef = useRef<[number, number] | null>(null);
   /** The loop that was repeating when the take started, so the take can be folded back onto it. */
   const recLoopRef = useRef<[number, number] | null>(null);
@@ -402,6 +405,7 @@ export default function Studio() {
 
       const mono = toMono(stereo.left, stereo.right);
       const tempo = estimateTempo(mono, DEMUCS_SAMPLE_RATE);
+      heardTempo.current = tempo;
       // Tempo, offset, key choices, sections and loop are kept per song like the parts are —
       // the parts' notes are in seconds and only mean anything against the tempo they were written at.
       const onLoad = settingsOnLoad(savedSettings, restoring && handedOff.current, tempo);
@@ -417,6 +421,7 @@ export default function Studio() {
           ...s,
           bpm: onLoad.bpm,
           offsetSeconds: onLoad.offsetSeconds,
+          beats: onLoad.beats,
           capo: DEFAULT_SETTINGS.capo,
           transposeSemitones: DEFAULT_SETTINGS.transposeSemitones,
         }));
@@ -651,6 +656,7 @@ export default function Studio() {
     partsFor.current = null;
     chartSongRef.current = chart.songKey ?? null;
     resetEdits();
+    heardTempo.current = null;
     setSettings(chart.settings);
     setParts(chart.parts);
     setSections(chart.sections ?? []);
@@ -914,10 +920,11 @@ export default function Studio() {
       DEMUCS_SAMPLE_RATE,
       settings.bpm,
       settings.offsetSeconds,
-      settings.timeSignature[0]
+      settings.timeSignature[0],
+      settings.beats
     );
     return { left, right };
-  }, [audio, settings.bpm, settings.offsetSeconds, settings.timeSignature]);
+  }, [audio, settings.bpm, settings.offsetSeconds, settings.timeSignature, settings.beats]);
 
   const rebuildEngine = useCallback(async () => {
     const engine = engineRef.current;
@@ -1326,7 +1333,16 @@ export default function Studio() {
     setOverdub(null);
     setSource("mix");
     setLoop(null);
-    setSettings((s) => ({ ...s, offsetSeconds: 0 }));
+    const cut = a / DEMUCS_SAMPLE_RATE, end = b / DEMUCS_SAMPLE_RATE;
+    const moved = (beats: number[] | undefined) => beats?.filter((t) => t >= cut && t < end).map((t) => t - cut);
+    if (heardTempo.current) heardTempo.current = { ...heardTempo.current, beats: moved(heardTempo.current.beats) ?? [] };
+    setSettings((s) => {
+      const beats = moved(s.beats);
+      if (!beats?.length) return { ...s, offsetSeconds: 0, beats };
+      // the bar lines stay where they were in the music
+      const grid = beatGrid(s), bar = s.timeSignature[0];
+      return { ...s, offsetSeconds: grid.time(Math.ceil(grid.at(cut) / bar - 1e-6) * bar) - cut, beats };
+    });
     setLog(`Trimmed to ${Math.round((b - a) / DEMUCS_SAMPLE_RATE)}s. Separation and transcription will be much quicker.`);
     return true;
   }
@@ -1407,6 +1423,7 @@ export default function Studio() {
         bpm: settings.bpm,
         beatsPerBar: settings.timeSignature[0],
         offsetSeconds: barLineSeconds,
+        beats: settings.beats,
         transposeSemitones: shift,
       });
       setReport(r);
@@ -1426,6 +1443,7 @@ export default function Studio() {
       bpm: settings.bpm,
       beatsPerBar: settings.timeSignature[0],
       offsetSeconds: barLineSeconds,
+      beats: settings.beats,
     });
     if (!range) return;
     setLoop(range);
@@ -2169,7 +2187,12 @@ export default function Studio() {
     muted: mix[t.id]?.muted ?? false,
   }));
 
-  const patch = (p: Partial<TranscriptionSettings>) => setSettings((s) => ({ ...s, ...p }));
+  const patch = (p: Partial<TranscriptionSettings>) => setSettings((s) => {
+    if (p.bpm === undefined || p.bpm === s.bpm) return { ...s, ...p };
+    // A chart opened without its song knows the beats only from itself.
+    heardTempo.current ??= s.beats?.length ? { bpm: s.bpm, beats: s.beats } : null;
+    return { ...s, ...p, beats: beatsFor(p.bpm, heardTempo.current) };
+  });
 
   /* --------------------------------------------------- the page assistant */
 

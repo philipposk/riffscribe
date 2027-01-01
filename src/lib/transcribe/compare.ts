@@ -10,6 +10,7 @@
  * for the delay between the speakers and the microphone, so both sides are in
  * song time and can be compared directly.
  */
+import { beatGrid } from "./beatGrid";
 import type { NoteEvent } from "../types";
 import { CONTOUR_BIN_OFFSET } from "./contour";
 
@@ -59,6 +60,8 @@ export interface CompareOptions {
   bpm: number;
   beatsPerBar: number;
   offsetSeconds: number;
+  /** The recording's beats, when the chart was laid out on them. */
+  beats?: number[];
   /** How far out of time a note may be and still count as that note. */
   windowMs?: number;
   /** Past this, a note is called late or early rather than clean. */
@@ -89,8 +92,8 @@ export function markTake(chart: NoteEvent[], played: NoteEvent[], opts: CompareO
   const centsTol = opts.tuningToleranceCents ?? DEFAULTS.tuningToleranceCents;
   const shift = opts.transposeSemitones ?? 0;
 
-  const secondsPerBar = (60 / opts.bpm) * opts.beatsPerBar;
-  const barOf = (t: number) => Math.max(0, Math.floor((t - opts.offsetSeconds) / secondsPerBar)) + 1;
+  const grid = beatGrid(opts);
+  const barOf = (t: number) => Math.max(0, Math.floor(grid.at(t) / opts.beatsPerBar)) + 1;
 
   const expected = [...chart]
     .map((n) => (shift ? { ...n, pitchMidi: n.pitchMidi + shift } : n))
@@ -230,10 +233,10 @@ export function barsToLoop(bars: BarScore[]): number[] {
 export function barsToRange(bars: BarScore[], opts: CompareOptions): [number, number] | null {
   const numbers = barsToLoop(bars);
   if (!numbers.length) return null;
-  const secondsPerBar = (60 / opts.bpm) * opts.beatsPerBar;
+  const grid = beatGrid(opts);
   const from = numbers[0];
   const to = numbers[numbers.length - 1];
-  return [opts.offsetSeconds + (from - 1) * secondsPerBar, opts.offsetSeconds + to * secondsPerBar];
+  return [grid.time((from - 1) * opts.beatsPerBar), grid.time(to * opts.beatsPerBar)];
 }
 
 /**

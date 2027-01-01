@@ -7,6 +7,14 @@
  * Run with: node --experimental-strip-types scripts/verify-studio-state.mjs
  */
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+
+registerHooks({
+  resolve(spec, ctx, next) {
+    if (spec.startsWith(".") && !/\.[cm]?[jt]s$/.test(spec) && ctx.parentURL?.includes("/src/")) spec += ".ts";
+    return next(spec, ctx);
+  },
+});
 
 const st = await import("../src/lib/studioState.ts").catch(() => null);
 const cs = await import("../src/lib/store/chartSave.ts").catch(() => null);
@@ -36,11 +44,18 @@ await ok("bad loop and sections are dropped, settings kept", () => {
   assert.equal(r.loop, null);
   assert.equal(r.settings.bpm, 96);
 });
-const tempo = { bpm: 120, offsetSeconds: 0 };
+const tempo = { bpm: 120, offsetSeconds: 0, beats: [0, 0.5, 1, 1.5] };
 await ok("a returning song gets its 96 BPM, not the detected tempo", () => {
-  const r = st.settingsOnLoad(st.readSavedSettings(good), false, { bpm: 100, offsetSeconds: 0.1 });
+  const r = st.settingsOnLoad(st.readSavedSettings(good), false, { bpm: 100, offsetSeconds: 0.1, beats: [0, 0.6] });
   assert.equal(r.kind, "saved");
   assert.equal(r.value.settings.bpm, 96);
+});
+await ok("a tempo kept before beats were gets them when it is the one heard, and only then", () => {
+  const kept = (bpm, more) => st.settingsOnLoad({ settings: { bpm, offsetSeconds: 0, ...more }, sections: [], loop: null }, false, tempo).value.settings.beats;
+  assert.deepEqual(kept(120), tempo.beats);
+  assert.deepEqual(kept(60), [0, 1]);
+  assert.deepEqual(kept(97), []);
+  assert.deepEqual(kept(120, { beats: [] }), []);
 });
 await ok("a song seen for the first time gets the detected tempo", () =>
   assert.deepEqual(st.settingsOnLoad(null, false, tempo), { kind: "detected", ...tempo }));

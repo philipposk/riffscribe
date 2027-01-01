@@ -104,7 +104,7 @@ function measuresFor(sheet: Sheet, o: MusicXmlOptions): string {
       const attrs =
         bi === 0
           ? `<attributes><divisions>${divisionsPerQuarter}</divisions><key><fifths>${o.fifths ?? 0}</fifths></key><time><beats>${beats}</beats><beat-type>${beatType}</beat-type></time>${clefXml}${staffDetails}${transposeXml(inst)}</attributes>` +
-            `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${Math.round(sheet.bpm)}</per-minute></metronome></direction-type><sound tempo="${Math.round(sheet.bpm)}"/></direction>`
+            `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${Math.round(sheet.bpm)}</per-minute></metronome></direction-type>${sheet.swing ? `<direction-type><words>Swing</words></direction-type>` : ""}<sound tempo="${Math.round(sheet.bpm)}"/></direction>`
           : "";
 
       const notes = bar.slots
