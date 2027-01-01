@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, FileMusic, Loader2, Trash2, Undo2, Users } from
 
 import { noteName } from "@/lib/audio/analyze";
 import type { StemSet } from "@/lib/audio/stems";
+import { halfBeatOn } from "@/lib/transcribe/beatGrid";
 import { keyChoices, shortestShift } from "@/lib/transcribe/spelling";
 import {
   INSTRUMENTS, STEM_NAMES, type InstrumentId, type NoteEvent, type Part, type TranscriptionSettings,
@@ -64,7 +65,7 @@ export default function PartsPanel({
         <span className="step-badge">4</span> Notes &amp; tab
       </h2>
 
-      <div className="no-print mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="no-print mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className="text-sm">
           <span className="mb-1 block text-white/60">Transcribe which part</span>
           <select className="w-full" value={source} onChange={(e) => setSource(e.target.value as Source)}>
@@ -111,6 +112,26 @@ export default function PartsPanel({
             <option value={32}>Thirty-seconds</option>
           </select>
         </label>
+        <label className="text-sm">
+          <span className="mb-1 block text-white/60">Write the rhythm</span>
+          <select
+            className="w-full" value={settings.rhythm ?? "readable"}
+            onChange={(e) => patch({ rhythm: e.target.value as "readable" | "played" })}
+          >
+            <option value="readable">Easy to read</option>
+            <option value="played">As it was played</option>
+          </select>
+          <span className="mt-1 block text-xs text-faint">
+            {settings.rhythm === "played" ? "Keeps the player\u2019s delays and pushes." : "Evens out small delays."} For parts
+            with one note at a time, snapped to sixteenths.
+          </span>
+        </label>
+        <div className="text-sm">
+          <span className="mb-1 block text-white/60">Everything lands between the beats?</span>
+          <button type="button" className="btn w-full" onClick={() => patch(halfBeatOn(settings))}>
+            Move the beat by half
+          </button>
+        </div>
       </div>
 
       <details className="no-print mb-4 text-sm">

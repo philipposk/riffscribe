@@ -16,7 +16,7 @@ registerHooks({
 });
 
 const { estimateTempo } = await import("../src/lib/audio/analyze.ts");
-const { beatGrid, beatsFor, feelOf } = await import("../src/lib/transcribe/beatGrid.ts");
+const { beatGrid, beatsFor, feelOf, halfBeatOn } = await import("../src/lib/transcribe/beatGrid.ts");
 const { quantize, slotTimeline, evenly, writtenNotes } = await import("../src/lib/transcribe/quantize.ts");
 const { engraveParts, partsToTex, writtenShift } = await import("../src/lib/transcribe/engrave.ts");
 const { barsToRange } = await import("../src/lib/transcribe/compare.ts");
@@ -107,6 +107,25 @@ const song = Array.from({ length: 5 }, (_, k) => phrase.map(([b, l]) => [b + 8 *
   const run = quantize(line(fast, { swing: 0.5, late: 0, loose: 0.02 }), S);
   check("sixteenths stay sixteenths", starts(run).every((b, i) => b === fast[i][0]) && run.swing === undefined);
   check("a few notes are too short to tell a feel from", feelOf([0, 0.7, 1, 1.7]).swing === 0.5);
+
+  /* ------------------------------------------------- as it was played */
+  const exact = { ...S, rhythm: "played" };
+  check("as played, even eighths stay even eighths", starts(quantize(line(song, { swing: 0.5, late: 0, loose: 0.01 }), exact)).every((b, i) => b === song[i][0]));
+  const behind = line(song, { swing: 0.5, late: 0.25, loose: 0.01 });
+  const eighths = (sheet) => starts(sheet).filter((b) => b % 0.5 === 0).length;
+  check("as played, a long delay is written; easy to read, it is not",
+    eighths(quantize(behind, exact)) < song.length / 2 && eighths(quantize(behind, S)) > (3 * song.length) / 4,
+    `${eighths(quantize(behind, exact))} and ${eighths(quantize(behind, S))} of ${song.length} on an eighth`);
+  check("as played, every note is kept", starts(quantize(line(fast, { loose: 0.06 }), exact)).length === 64);
+  check("without a choice it is easy to read", JSON.stringify(quantize(behind, { ...S, rhythm: "readable" })) === JSON.stringify(quantize(behind, S)));
+
+  /* ------------------------------------------------- half a beat over */
+  const off = { ...S, ...halfBeatOn(S) };
+  const moved = starts(quantize(line(song, { swing: 0.5, late: 0, loose: 0.01 }), off));
+  const by = new Set(moved.map((b, i) => (((b - song[i][0]) % 1) + 1) % 1));
+  check("the beat can be moved by half", by.size === 1 && by.has(0.5), [...by].join(" "));
+  const plain = { bpm: 120, offsetSeconds: 1 };
+  check("with an even beat too, and back again", halfBeatOn(plain).offsetSeconds === 0.75 && halfBeatOn({ bpm: 120, offsetSeconds: 0.1 }).offsetSeconds - 0.35 < 1e-9);
 
   /* ----------------------------------------------- phrases and lengths */
   const notes = sheet.bars.flatMap((b) => b.slots).flatMap((s) => s.notes);

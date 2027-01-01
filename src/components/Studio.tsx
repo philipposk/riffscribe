@@ -2188,6 +2188,7 @@ export default function Studio() {
   }));
 
   const patch = (p: Partial<TranscriptionSettings>) => setSettings((s) => {
+    if (p.beats?.length) heardTempo.current = { bpm: p.bpm ?? s.bpm, beats: p.beats }; // moved by hand: later tempo changes start here
     if (p.bpm === undefined || p.bpm === s.bpm) return { ...s, ...p };
     // A chart opened without its song knows the beats only from itself.
     heardTempo.current ??= s.beats?.length ? { bpm: s.bpm, beats: s.beats } : null;
