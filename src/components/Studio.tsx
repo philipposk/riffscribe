@@ -76,6 +76,7 @@ import { CLOSE_MODEL, canListenClosely, listenClosely, thisDevice, timeLeft } fr
 import { LINE_NOTE_FRAMES, isPlainLine, playsAlone, singleLine, withoutOvertones } from "@/lib/transcribe/lead";
 import { placeInRegister } from "@/lib/transcribe/register";
 import { beatGrid, beatsFor } from "@/lib/transcribe/beatGrid";
+import { tappedSettings, type Listened } from "@/lib/transcribe/tapBeat";
 import { slotTimeline, type Sheet } from "@/lib/transcribe/quantize";
 import { barsToLoop, barsToRange, chartInWindow, markTake, summarise, takeSpan, type TakeReport } from "@/lib/transcribe/compare";
 import { consolidateMonophonic } from "@/lib/transcribe/cleanup";
@@ -249,6 +250,8 @@ export default function Studio() {
   /** The samples of the original song a trim kept, [start, end), or null when not trimmed. */
   /** The beats as heard in the song, for when the tempo is set back to them, or to double or half. */
   const heardTempo = useRef<{ bpm: number; beats: number[] } | null>(null);
+  /** The beats and note starts as heard in the song: what a tapped beat is carried on by. */
+  const listened = useRef<Listened>({ beats: [], clear: false, starts: [] });
   const trimRef = useRef<[number, number] | null>(null);
   /** The loop that was repeating when the take started, so the take can be folded back onto it. */
   const recLoopRef = useRef<[number, number] | null>(null);
@@ -406,6 +409,7 @@ export default function Studio() {
       const mono = toMono(stereo.left, stereo.right);
       const tempo = estimateTempo(mono, DEMUCS_SAMPLE_RATE);
       heardTempo.current = tempo;
+      listened.current = tempo;
       // Tempo, offset, key choices, sections and loop are kept per song like the parts are —
       // the parts' notes are in seconds and only mean anything against the tempo they were written at.
       const onLoad = settingsOnLoad(savedSettings, restoring && handedOff.current, tempo);
@@ -1335,6 +1339,11 @@ export default function Studio() {
     setLoop(null);
     const cut = a / DEMUCS_SAMPLE_RATE, end = b / DEMUCS_SAMPLE_RATE;
     const moved = (beats: number[] | undefined) => beats?.filter((t) => t >= cut && t < end).map((t) => t - cut);
+    const { beats: all, clear, starts } = listened.current;
+    listened.current = {
+      beats: moved(all) ?? [], clear,
+      starts: starts.filter(([t]) => t >= cut && t < end).map(([t, w]) => [t - cut, w]),
+    };
     if (heardTempo.current) heardTempo.current = { ...heardTempo.current, beats: moved(heardTempo.current.beats) ?? [] };
     setSettings((s) => {
       const beats = moved(s.beats);
@@ -2195,6 +2204,21 @@ export default function Studio() {
     return { ...s, ...p, beats: beatsFor(p.bpm, heardTempo.current) };
   });
 
+  /** Where in the song the sound now leaving the speakers is, or null when nothing plays. */
+  const heardAt = () => {
+    const engine = engineRef.current, now = engine?.state();
+    if (!engine || !now?.playing) return null;
+    const late = (engine.ctx?.baseLatency ?? 0) + (engine.ctx?.outputLatency ?? 0);
+    return Math.max(0, now.time - late * now.rate);
+  };
+  /** The beat as tapped; false when the taps are too few. */
+  const setTapped = (taps: number[]) => {
+    if (!audio) return false;
+    const found = tappedSettings(taps, listened.current, audio.left.length / DEMUCS_SAMPLE_RATE, settings.timeSignature[0]);
+    if (found) patch(found);
+    return !!found;
+  };
+
   /* --------------------------------------------------- the page assistant */
 
   // Rebuilt every render so the capabilities always act on current state; the
@@ -2307,7 +2331,7 @@ export default function Studio() {
               runTranscribe, busy, tex, exportMenu, playAlong, setPlayAlong,
               setPartInstrument, arrangeForEnsemble, ensembleSize, removePart, setEnsembleSize, transport, timeline,
               setPickedBeat, pickedBeat, pickedNotes, nudgePicked, deletePicked, stepBeat, undoStack, undoEdit,
-              makeSingleLine,
+              makeSingleLine, heardAt, setTapped,
             }} />
 
             <SaveBar buildChart={buildChart} chartId={chartId} onChartId={linkChart} />

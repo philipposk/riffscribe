@@ -74,8 +74,19 @@ lie within half a step of that grid).
 | My Ideal, tenor sax | as played | 85% | **88%** |
 | 211 solos never learnt from, with people's beats and note times 20 ms out, mean | as played | 82% | **88%** |
 
-Nine in ten on every song is still not reached. With beats marked by people the eight solos score 87 to 97% as
-played; the rest is lost to beats and note starts that are a few hundredths of a second out.
+Nine in ten on every song is still not reached, and against these sheets a better ear would not get there. The database
+works out each place from beats that people tapped. Measured against the sound, the app is nearer than they are:
+
+| Typical distance from the sound (median over a song, its constant part taken out) | The app | The database |
+|---|---|---|
+| Beat to the nearest hit of the band | 4 to 8 ms | 14 to 20 ms, and the whole song up to 25 ms early or late |
+| Note start to the rise of the note's own overtones | 5 to 14 ms | 9 to 17 ms |
+
+(The app places its beats by such hits, so the first line flatters it somewhat.) Scatter of that size put on the beats and notes
+of the 211 unseen solos takes them from 88% to 77 to 80%, and from 90 to 25 to 41 solos at nine in ten. With the
+database's own beats the eight score 89% on the app's notes, 95% on its notes too. Tried without gain: learning with such scatter,
+guessing the song's constant shift from the line, taking it out by the surest fit. Beat This! (MIT) was not tried: its weights
+could not be fetched, and it learnt from tapped beats as well.
 
 ## Other kinds of music
 
@@ -96,9 +107,29 @@ for the whole song and double or half tempo allowed.
   the sound does not tell the beat from the off-beat (the best
   rule found, tried on players it had not seen, was right for 78 of 112). "Move the beat by half" in the studio puts
   such a song right in one press. Of the 52, 10 rose by ten points or more and 6 fell.
+- With the click given, 51 of the 52 reach nine in ten on their true notes: what is missing is the beat alone. The tempo typed in is not
+  enough (34 of the other 60). Tapping it is, see below.
 - BeatNet (CC BY 4.0), a small network for finding beats, was tried in place of ours and mixed with it: worse
   alone (0.58 against 0.68 on the 52, 0.91 against 0.98 on the jazz), no clear gain mixed. Not used.
 - Classical music was not measured: the public recordings at hand come without beats.
+
+## Tapping the beat
+
+"Tap the beat" in the studio (`tapBeat.ts`): the taps are smoothed, shifted to the note starts, and carried on to both ends of
+the song by them. Where the heard beats stand out from the off-beats and agree with the taps, as with a band, the heard
+ones are kept: a few taps carried on lose a band that breathes.
+
+The taps here are made up: 20 ms early or late for a whole song and 25 ms scattered (standard deviations). Real fingers were not
+measured. Settings were chosen on the other 60 pieces.
+
+| Guitar alone, 52 pieces, the app's own notes | 90% or more | Mean |
+|---|---|---|
+| No taps | 25 | 69% |
+| 16 taps | 37 | 90% |
+| 32 taps | 44 | 95% |
+| The whole song | 46 | 95% |
+
+The eight jazz solos (83% as played) and the pop and rock parts do not change with taps.
 
 Quick repeats of one pitch are still sometimes joined: 31 of 146 in these songs.
 

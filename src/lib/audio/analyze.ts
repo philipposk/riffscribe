@@ -15,6 +15,10 @@ export interface TempoResult {
   confidence: number;
   /** When each beat sounds, in seconds, following the players as they speed up and slow down. */
   beats: number[];
+  /** The beats stand out from the off-beats: with a band they mostly do, with a player alone often not. */
+  clear: boolean;
+  /** When something starts, in seconds, and how strongly: what a tapped beat is carried on by. */
+  starts: [seconds: number, strength: number][];
 }
 
 const FRAME_HOP = 512;
@@ -222,7 +226,7 @@ export function estimateTempo(mono: Float32Array, sampleRate: number): TempoResu
 
 /** The tempo and the beats in an onset curve (`low`: the same for the bass alone). */
 export function tempoFrom(env: Float32Array, low: Float32Array, fps: number): TempoResult {
-  if (env.length < 16) return { bpm: 120, offsetSeconds: 0, confidence: 0, beats: [] };
+  if (env.length < 16) return { bpm: 120, offsetSeconds: 0, confidence: 0, beats: [], clear: false, starts: [] };
 
   // remove the DC/slow trend so autocorrelation reacts to pulses, not loudness
   const mean = env.reduce((a, b) => a + b, 0) / env.length;
@@ -259,7 +263,8 @@ export function tempoFrom(env: Float32Array, low: Float32Array, fps: number): Te
     period /= 2;
     beats = followBeats(pulse, period);
   }
-  if (offBeatStrength(pulse, beats) > STRONG_OFF_BEATS) beats = followBeats(pulse, period, STEADIER);
+  const unclear = offBeatStrength(pulse, beats) > STRONG_OFF_BEATS;
+  if (unclear) beats = followBeats(pulse, period, STEADIER);
   const bpm = (60 * fps) / period;
 
   // beat phase: slide a comb of impulses at the found period, keep the best fit
@@ -279,7 +284,22 @@ export function tempoFrom(env: Float32Array, low: Float32Array, fps: number): Te
     offsetSeconds: bestPhase / fps,
     confidence,
     beats: beats.map((f) => Math.round((f / fps) * 1000) / 1000),
+    clear: !silent && !unclear,
+    starts: startsIn(env, fps),
   };
+}
+
+/** The peaks of the onset curve that stand out, read between frames. */
+function startsIn(env: Float32Array, fps: number): [number, number][] {
+  const least = 2 * Float32Array.from(env).sort()[env.length >> 1];
+  const out: [number, number][] = [];
+  for (let i = 2; i < env.length - 2; i++) {
+    const v = env[i], a = env[i - 1], b = env[i + 1];
+    if (v <= least || v < a || v <= b || v < env[i - 2] || v < env[i + 2]) continue;
+    const bend = a - 2 * v + b;
+    out.push([(i + (bend < 0 ? (0.5 * (a - b)) / bend : 0)) / fps, v]);
+  }
+  return out;
 }
 
 const MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
